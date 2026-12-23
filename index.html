@@ -189,7 +189,7 @@ table.heat td{text-align:center}
   <!-- 2 COMPARATIVA -->
   <section class="panel" id="p-comp" hidden>
     <h2>Comparativa por período</h2>
-    <p class="sub">Elegí cómo agrupar los meses. Cada período se compara con el anterior: diferencia absoluta y cambio porcentual. Los conteos se suman, los valores de stock (habilitaciones, odómetro, pendientes abiertos) toman el último mes del período, las tasas y proporciones se recalculan con los totales y el índice del tablero se promedia.</p>
+    <p class="sub">Elegí cómo agrupar los meses. Los bimestres, trimestres, cuatrimestres y semestres se cuentan hacia atrás desde el último mes cargado (por ejemplo, con septiembre a noviembre cargados, el trimestre es Sep–Nov). Cada período se compara con el anterior: diferencia absoluta y cambio porcentual. Los conteos se suman, los valores de stock (habilitaciones, odómetro, pendientes abiertos) toman el último mes del período, las tasas y proporciones se recalculan con los totales y el índice del tablero se promedia.</p>
     <div class="row">
       <label class="f">Agrupar por
         <select id="gran">
@@ -281,7 +281,7 @@ table.heat td{text-align:center}
   <!-- APARTADOS -->
   <section class="panel" id="p-apart" hidden>
     <h2>Apartados del informe</h2>
-    <p class="sub">Para cada apartado (1.1 a 8) se arma un <b>resumen del trimestre</b> que compara los meses: si figura entre las observaciones del informe, el tono de cada mes, los indicadores que más se movieron y los temas que se repiten, aparecen o dejan de mencionarse. Ese resumen es lo que va al informe trimestral (no se copian los párrafos de cada mes). Se arma solo a partir del párrafo destacado de cada informe; podés reescribirlo, agregar un comentario y elegir qué apartados van. Los cambios se pierden al cerrar la página.</p>
+    <p class="sub">Para cada apartado (1.1 a 8) se arma un <b>resumen del trimestre</b> que compara los meses: si figura entre las observaciones del informe y, mes por mes, lo principal que dice el texto del apartado (si un mes repite lo del anterior, se indica que se mantiene). Ese resumen es lo que va al informe trimestral (no se copian los párrafos de cada mes). Se arma solo, leyendo el texto completo de cada apartado (no las tablas ni las imágenes); podés reescribirlo, agregar un comentario y elegir qué apartados van. Los cambios se pierden al cerrar la página.</p>
     <h3>Conclusión general del trimestre</h3>
     <textarea id="notaTrim" placeholder="Opcional: sale en el resumen ejecutivo del informe trimestral." style="min-height:90px"></textarea>
     <div class="row" style="margin:14px 0 4px">
@@ -545,7 +545,9 @@ function seccionesDoc(lines){
     if(txt.length<60){ fb=true; txt=''; for(const L of sc.lines){ txt+=(txt?' ':'')+L.t; if(txt.length>=350&&/[.:]$/.test(L.t)) break; if(txt.length>900) break; } }
     txt=txt.replace(/^[-–•]\s*/,'');
     const key=sc.code+'|'+nk(sc.title).slice(0,6);
-    const o={key,code:sc.code,title:sc.title,lead:txt.trim(),fb,n:sc.lines.length};
+    // Texto completo del apartado (sin títulos de tablas ni filas de tablas: sólo líneas con texto corrido)
+    const body=sc.lines.map(L=>L.t).filter(t=>/[a-záéíóúñ]{3}/.test(t)).join(' ').replace(/(\w)- (\w)/g,'$1$2').replace(/\s+/g,' ').trim();
+    const o={key,code:sc.code,title:sc.title,lead:txt.trim(),body,fb,n:sc.lines.length};
     if(!out.has(key)||out.get(key).n<o.n) out.set(key,o);
   });
   return [...out.values()].filter(o=>o.n>0||o.lead);
@@ -558,7 +560,7 @@ const CATS={abierto:['Abierto','d-neu'],mejora:['Mejora','d-good'],empeora:['Emp
 
 /* ===================== Estado ===================== */
 // Todo vive sólo en memoria mientras la página está abierta: no se guarda nada en el navegador.
-const VERSION='versión 6', VERSION_FECHA='23/12/2026';   // actualizar en cada cambio de la página
+const VERSION='versión 8', VERSION_FECHA='23/12/2026';   // actualizar en cada cambio de la página
 let DATA={}, ZONES={}, PEND=[], NOTAS={}, CFG=cfgDefault(), OBJ='', BARRIO=null, APART={};
 const BARRIOS={herradura:'Barrio Privado La Herradura', costa:'Costa Esmeralda'};
 function detectarBarrio(txt){
@@ -791,6 +793,17 @@ function buildPeriods(){
     return [r($('aFrom').value,$('aTo').value,'A'), r($('bFrom').value,$('bTo').value,'B')].filter(Boolean);
   }
   const n=+g; const names={2:'Bimestre',3:'Trimestre',4:'Cuatrimestre',6:'Semestre'};
+  // Bimestres, trimestres, cuatrimestres y semestres se arman hacia atrás desde el último mes cargado,
+  // así el trimestre coincide con los meses del informe (ej. Sep–Nov) y no con el trimestre calendario.
+  if(n>1&&n<12){
+    const addM=(k,d)=>{ let [y,m]=k.split('-').map(Number); m+=d; while(m<1){m+=12;y--;} while(m>12){m-=12;y++;} return y+'-'+String(m).padStart(2,'0'); };
+    const out=[]; let fin=ks[ks.length-1];
+    while(fin>=ks[0]){ const ini=addM(fin,-(n-1)); const all=[]; for(let j=0;j<n;j++) all.push(addM(ini,j));
+      const [y1,m1]=ini.split('-'), [y2,m2]=fin.split('-');
+      const label=names[n]+' · '+MESES_C[+m1-1]+(y1!==y2?' '+y1:'')+'–'+MESES_C[+m2-1]+' '+y2;
+      out.unshift({label,months:all}); fin=addM(ini,-1); }
+    return out.map(conCarga);
+  }
   const map=new Map();
   ks.forEach(k=>{ const [y,m]=k.split('-').map(Number); const idx=Math.floor((m-1)/n); const id=y+'-'+idx;
     if(!map.has(id)){ const all=[]; for(let j=idx*n+1;j<=idx*n+n;j++) all.push(y+'-'+String(j).padStart(2,'0'));
@@ -1087,7 +1100,7 @@ function renderApartados(){
   box.innerHTML=L.map(it=>{ const inc=apInc(it.key), ni=indsDe(it).length;
     return `<div class="apcard${inc?'':' off'}"><div class="aphead"><label><input type="checkbox" data-ainc="${esc(it.key)}"${inc?' checked':''}> <b>${esc(it.code)} ${esc(it.title)}</b></label><span class="note">${ni?ni+(ni>1?' indicadores':' indicador'):'sin indicadores'}</span></div>`+
       `<div class="apres"><div class="apml">Resumen del trimestre<br><span class="note" style="font-weight:400">${(APART[it.key]||{}).res?'escrito por vos · <a href="#" data-ares0="'+esc(it.key)+'">volver al automático</a>':'automático, podés corregirlo'}</span></div><textarea data-ares="${esc(it.key)}" rows="4">${esc((APART[it.key]||{}).res||resumenApartado(it,ks.slice(-3)))}</textarea></div>`+
-      `<details class="apsrc"><summary>Texto destacado de cada informe (fuente del resumen; no se copia en el informe trimestral)</summary>`+
+      `<details class="apsrc"><summary>Párrafo destacado de cada informe (referencia; no se copia en el informe trimestral)</summary>`+
       ks.map(k=>{ const sc=it.por[k];
         return `<div class="apm"><div class="apml">${mLabel(k)}${!sc?'<br><span class="note" style="font-weight:400">no figura en el informe</span>':(sc.fb?'<br><span class="note" style="font-weight:400">sin destacado: comienzo del texto</span>':'')}</div><textarea data-atxt="${esc(it.key)}" data-am="${k}" placeholder="Sin texto para este mes">${esc(txtMes(it,k))}</textarea></div>`; }).join('')+'</details>'+
       `<div class="apcom"><textarea data-acom="${esc(it.key)}" placeholder="Comentario del trimestre para este apartado (opcional)">${esc((APART[it.key]||{}).com||'')}</textarea></div></div>`; }).join('');
@@ -1158,43 +1171,58 @@ function resumenTemas(textos,ms){
 const rsCode=c=>String(c||'').replace(/\.$/,'');
 // Agrupa meses con el mismo valor: "con observaciones en septiembre; favorable en octubre y noviembre"
 function rsPorMes(vals,ms){ const g=[]; vals.forEach((v,i)=>{ if(v==null) return; if(g.length&&g[g.length-1].v===v) g[g.length-1].m.push(rsMes(ms[i])); else g.push({v,m:[rsMes(ms[i])]}); }); return g; }
-function resumenApartado(it,ms){
-  const L=[], tx=ms.map(k=>txtMes(it,k));
-  // 1) Lugar en el tablero / resumen de observaciones del informe
-  if(BARRIO==='herradura'){
-    const est=ms.map(k=>{ const d=DATA[k]; if(!d||!d.tablero||!d.tablero.length) return undefined; const t=d.tablero.find(x=>rsCode(x.item.split(' ')[0])===rsCode(it.code)); return t||null; });
-    const nuevos=ms.filter((k,i)=>DATA[k]&&DATA[k]._resumenNuevo);
-    if(nuevos.length){
-      const obs=ms.filter((k,i)=>est[i]&&DATA[k]._resumenNuevo), no=ms.filter((k,i)=>est[i]===null&&DATA[k]._resumenNuevo);
-      if(obs.length){ const ult=est[ms.indexOf(obs[obs.length-1])]; L.push(`Figura entre las observaciones del resumen del informe en ${rsLista(obs.map(rsMes))}${no.length?`, y no en ${rsLista(no.map(rsMes))}`:''}`+(ult&&ult.antecedentes?` (observación reiterada; antecedentes: ${ult.antecedentes.replace(/^Informes? /,'').toLowerCase()}).`:'.')); }
-
-    }
-    const viejos=ms.map((k,i)=>DATA[k]&&!DATA[k]._resumenNuevo&&est[i]?est[i].estado:null);
-    const gv=rsPorMes(viejos,ms); if(gv.length) L.push('Estado en el tablero del informe: '+gv.map(x=>`${x.v} en ${rsLista(x.m)}`).join('; ')+'.');
-  }
-  // Ejercicios: el resultado viene explícito en el informe
-  if(/EJERCICIO/i.test(it.title)){ const g=rsPorMes(ms.map(k=>DATA[k]?.ejercicio||null),ms); if(g.length) L.push('Resultado del ejercicio: '+g.map(x=>`${x.v.replace(/a$/,'o')} en ${rsLista(x.m)}`).join('; ')+'.'); }
-  // 2) Valoración general de cada mes (según el tono del texto del informe)
-  const tonos=ms.map((k,i)=>rsTono(tx[i])); const gt=/EJERCICIO/i.test(it.title)?[]:rsPorMes(tonos,ms);
-  if(gt.length){ const ord={'favorable':2,'con observaciones':1,'desfavorable':0}; const a=gt[0].v, b=gt[gt.length-1].v;
-    const tend=gt.length>1?(ord[b]>ord[a]?' Muestra una evolución favorable en el trimestre.':ord[b]<ord[a]?' Muestra un deterioro en el trimestre.':''):'';
-    const todos=gt.length===1&&gt[0].m.length===ms.length&&ms.length>1;
-    L.push('Tono del informe: '+(todos?`${gt[0].v} en ${ms.length===3?'los tres meses':'todos los meses'}`:gt.map(x=>`${x.v} en ${rsLista(x.m)}`).join('; '))+'.'+tend); }
-  // 3) Indicadores del apartado que más se movieron
-  const mov=indsDe(it).filter(ind=>!/^km_/.test(ind.k)).map(ind=>{ const v=ms.map(k=>aggregate(ind,[k])); const ok=v.filter(x=>x!=null); if(ok.length<2) return null;
-      const a=ok[0], b=ok[ok.length-1]; const rel=a?Math.abs(b-a)/Math.abs(a):(b?1:0); return {ind,v,a,b,rel}; }).filter(Boolean);
-  const cambios=mov.filter(m=>m.a!==m.b).sort((x,y)=>y.rel-x.rel).slice(0,3), quietos=mov.filter(m=>m.a===m.b);
-  if(cambios.length) L.push('En los números: '+cambios.map(m=>{ const subio=m.b>m.a; const juicio=m.ind.dir==='none'?'':(subio===(m.ind.dir==='up')?' (mejora)':' (empeora)');
-      return `${m.ind.n.charAt(0).toLowerCase()+m.ind.n.slice(1)} ${subio?'sube':'baja'} de ${fmt(m.a,m.ind.fmt)} a ${fmt(m.b,m.ind.fmt)}${juicio}`; }).join('; ')+'.');
-  if(quietos.length&&!cambios.length) L.push('Los indicadores del apartado no cambiaron en el trimestre.');
-  // 4) Temas que se repiten, aparecen o dejan de mencionarse
-  L.push(...resumenTemas(tx,ms));
-  const sin=ms.filter((k,i)=>!(tx[i]&&tx[i].trim())); if(sin.length&&sin.length<ms.length) L.push(`Sin mención en el informe de ${rsLista(sin.map(rsMes))}.`);
-  return L.join(' ');
+// Texto completo del apartado en un mes (si el usuario corrigió el destacado, se usa también)
+function textoMes(it,k){ const sc=it.por[k]; const o=APART[it.key]; const ed=o&&o.txt&&o.txt[k]!=null?o.txt[k]:''; return ((sc&&sc.body)||'')+(ed&&(!sc||!sc.body||!sc.body.includes(ed.slice(0,40)))?' '+ed:''); }
+const RS_APERT=/^(?:(?:Durante|En) (?:el (?:transcurso del )?mes de |el período bajo análisis,? ?)?(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?: de 20\d\d)?,? ?(?:y en línea con[^,]*,)?|(?:Durante|En) el período bajo análisis,? |En particular,? |En consecuencia,? |Por lo expuesto,? (?:y )?|Y |Asimismo,? |No obstante(?: ello| lo expuesto)?,? |Por otra parte,? |Por su parte,? |En tal sentido,? |Al respecto,? |En consecuencia,? |Adicionalmente,? |Además,? |Cabe (?:destacar|señalar|mencionar) que |Corresponde (?:destacar|señalar) que |Tal como se (?:mencionó|indicó|señaló)[^,]*,? |Finalmente,? |Por lo expuesto,? )+/i;
+const rsMayus=x=>{ const w=x.split(' ').filter(t=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}/.test(t)); return w.length?w.filter(t=>/^[A-ZÁÉÍÓÚÑ]/.test(t)).length/w.length:0; };
+function rsOraciones(txt){
+  return String(txt||'').replace(/\s+/g,' ').replace(/(Sr|Sra|Dr|Ing|Lic|N|Nº|N\.º|Leg|Av|Cnel|Loc|Tel)\./g,'$1§').split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿“"(])|\s[-–•*]\s(?=[A-ZÁÉÍÓÚÑ])/)
+    .map(x=>x.replace(/§/g,'.').replace(/^.{0,120}?\bLeg\.? ?[\d.]+\s+(?:(?:Baja Voluntaria|Desvinculación|No (?:Especifica|explícita))\s+)*(?=[A-ZÁÉÍÓÚÑ][a-záéíóúñ])/,'').replace(/^(?:(?:Baja Voluntaria|Desvinculación)\s+)+/,'').replace(/^(?:\d{2}\/\d{2}\/\d{4}\s+)+/,'').trim()).filter(x=>x.length>=50&&x.length<=600&&/[a-záéíóúñ]{4}/.test(x)&&!/Oficina Central|Representación en|Tel \/ Fax/.test(x)&&(x.match(/\d/g)||[]).length<x.length*0.15&&!/Fecha (?:Baja|Alta)|Apellido y Nombre|Motivo de la Baja/.test(x)&&rsMayus(x)<0.4);
 }
-
+const rsSt=x=>new Set((x.match(/[A-Za-zÁÉÍÓÚÑáéíóúñü]{4,}/g)||[]).map(rsStem).filter(st=>st&&!RS_STOP.has(st)));
+const rsSim=(a,b)=>{ let n=0; a.forEach(x=>{ if(b.has(x)) n++; }); return n/Math.max(1,Math.min(a.size,b.size)); };
+const rsSimMax=(a,b)=>{ let n=0; a.forEach(x=>{ if(b.has(x)) n++; }); return n/Math.max(1,a.size,b.size); };
+const RS_DATO=/\d|se constató|se detectó|se verificó|se observ|se registr|persist|pendiente|regulariz|solicit|falla|incumpl|deficien|sanci|baja|alta|reemplaz|vencid|no se registr|sin novedad|satisfactori|mejora/i;
+// Elige las n oraciones más representativas de un mes: centrales en el texto y con datos concretos
+function rsClave(txt,n,otros){
+  const O=rsOraciones(txt); if(!O.length) return [];
+  const S=O.map(rsSt); const OT=(otros||[]).flatMap(t=>rsOraciones(t).map(rsSt));
+  const sc=O.map((o,i)=>{ let c=0; S.forEach((t,j)=>{ if(j!==i) c+=rsSim(S[i],t); }); c=O.length>1?c/(O.length-1):1;
+    const fijo=OT.some(t=>rsSimMax(S[i],t)>=0.75);   // texto que se repite igual todos los meses (metodología, descripción del sistema)
+    return c+(RS_DATO.test(o)?0.35:0)+(/\d/.test(o)?0.2:0)+(i===0?0.25:0)-(o.length>380?0.2:0)-(fijo?0.6:0); });
+  const el=[]; O.map((o,i)=>({o,i,s:sc[i],st:S[i]})).sort((a,b)=>b.s-a.s).forEach(c=>{ if(el.length<n&&!el.some(e=>rsSim(e.st,c.st)>=0.4)) el.push(c); });
+  return el.sort((a,b)=>a.i-b.i);
+}
+function rsCompacta(o){
+  let x=o.replace(RS_APERT,'').trim();
+  x=x.replace(/^[a-záéíóúñ]/,c=>c.toUpperCase());
+  if(x.length>300){ const c=x.slice(0,280); const k=Math.max(c.lastIndexOf('; '),c.lastIndexOf(', ')); x=(k>150?c.slice(0,k):c.replace(/\s+\S*$/,''))+'…'; }
+  if(!/[.…!?]$/.test(x)) x+='.';
+  return x;
+}
+function resumenApartado(it,ms,nOr){
+  nOr=nOr||2; const L=[], tx=ms.map(k=>textoMes(it,k));
+  // Lugar en el resumen inicial del informe (ítems observados y reiterados)
+  if(BARRIO==='herradura'){
+    const est=ms.map(k=>{ const d=DATA[k]; if(!d||!d.tablero||!d.tablero.length) return undefined; return d.tablero.find(x=>rsCode(x.item.split(' ')[0])===rsCode(it.code))||null; });
+    const obs=ms.filter((k,i)=>est[i]&&DATA[k]._resumenNuevo), no=ms.filter((k,i)=>est[i]===null&&DATA[k]._resumenNuevo);
+    if(obs.length){ const ult=est[ms.indexOf(obs[obs.length-1])]; L.push(`Figura entre las observaciones del resumen inicial del informe en ${rsLista(obs.map(rsMes))}${no.length?`, y no en ${rsLista(no.map(rsMes))}`:''}`+(ult&&ult.antecedentes?` (observación reiterada; antecedentes: ${ult.antecedentes.replace(/^Informes? /,'').toLowerCase()}).`:'.')); }
+  }
+  if(/EJERCICIO/i.test(it.title)){ const g=rsPorMes(ms.map(k=>DATA[k]?.ejercicio||null),ms); if(g.length) L.push('Resultado del ejercicio: '+g.map(x=>`${x.v.replace(/a$/,'o')} en ${rsLista(x.m)}`).join('; ')+'.'); }
+  // Lo principal de cada mes, tomado del texto; si repite lo del mes anterior, se indica que se mantiene
+  let prev=null;
+  ms.forEach((k,i)=>{ const mes=rsMes(k), Mes=mes[0].toUpperCase()+mes.slice(1);
+    if(!tx[i]||!tx[i].trim()){ L.push(`${Mes}: sin mención en el informe.`); prev=null; return; }
+    const cl=rsClave(tx[i],nOr,tx.filter((t,j)=>j!==i)); if(!cl.length){ prev=null; return; }
+    const partes=[]; let iguales=0;
+    cl.forEach(c=>{ if(prev&&prev.some(p=>rsSimMax(c.st,p.st)>=0.7)){ iguales++; return; } partes.push(rsCompacta(c.o)); });
+    if(!partes.length) L.push(`${Mes}: se mantiene lo informado en ${rsMes(ms[i-1])}.`);
+    else L.push(`${Mes}: ${iguales?'se mantiene lo informado en '+rsMes(ms[i-1])+'. ':''}${partes.join(' ')}`);
+    prev=cl; });
+  return L.join('\n');
+}
 // Resumen que va al informe: el escrito por el usuario o, si no hay, el automático
-const resumenFinal=(it,ms)=>{ const o=APART[it.key]; return (o&&o.res!=null&&o.res.trim())?o.res:resumenApartado(it,ms); };
+const resumenFinal=(it,ms,n)=>{ const o=APART[it.key]; return (o&&o.res!=null&&o.res.trim())?o.res:resumenApartado(it,ms,n); };
 
 /* ===================== Informe trimestral (PDF) ===================== */
 const mesesInforme=()=>keys().slice(-3);
@@ -1289,7 +1317,7 @@ function armarInforme(ms,lim){
     if(inds.length) tablaInd(inds,7.3);
     if(BARRIO==='herradura'&&it.code==='4.3'){ const zb=ms.map(k=>{ const v=zoneVec([k],'alarmas'); if(!v) return null; const t=sum(v), mx=v.indexOf(Math.max(...v)); return [T(mLabel(k)),T(fmt(t,'int')),T(fmt(zoneStat(v,'mean'),'dec')),T(fmt(zoneStat(v,'cv'),'pct')),T(`Z${mx+1} (${t?fmt(v[mx]/t,'pct'):'-'})`)]; }).filter(Boolean);
       if(zb.length){ doc.autoTable({...base,startY:y,head:[['Mes','Alarmas por zona (total)','Media por zona','CV entre zonas','Zona con más']],body:zb,styles:{...base.styles,fontSize:7.3}}); after(); } }
-    const rs=resumenFinal(it,ms); if(rs.trim()){ salto(18); doc.setFont('helvetica','bold'); doc.setFontSize(8.8); doc.setTextColor(...AZ); doc.text(T('Resumen del trimestre'),M,y); doc.setTextColor(0); y+=4.2;
+    const rs=resumenFinal(it,ms,lim||2); if(rs.trim()){ salto(18); doc.setFont('helvetica','bold'); doc.setFontSize(8.8); doc.setTextColor(...AZ); doc.text(T('Resumen del trimestre'),M,y); doc.setTextColor(0); y+=4.2;
       rs.split('\n').filter(x=>x.trim()).forEach(x=>{ parr(x,{size:8.8}); y+=1.2; }); y+=0.6; }
     if(com.trim()){ parr('Comentario del trimestre: '+com.trim(),{size:8.8,italic:true,color:[31,95,139]}); y+=1.5; }
     y+=3; });
@@ -1398,7 +1426,7 @@ async function armarWord(ms,lim){
     if(inds.length){ ch.push(tablaInd(inds)); ch.push(P('',{after:40})); }
     if(BARRIO==='herradura'&&it.code==='4.3'){ const zb=ms.map(k=>{ const v=zoneVec([k],'alarmas'); if(!v) return null; const t=sum(v), mx=v.indexOf(Math.max(...v)); return [mLabel(k),fmt(t,'int'),fmt(zoneStat(v,'mean'),'dec'),fmt(zoneStat(v,'cv'),'pct'),`Z${mx+1} (${t?fmt(v[mx]/t,'pct'):'-'})`]; }).filter(Boolean);
       if(zb.length){ ch.push(tabla(['Mes','Alarmas por zona (total)','Media por zona','CV entre zonas','Zona con más'],zb)); ch.push(P('',{after:40})); } }
-    const rs=resumenFinal(it,ms); if(rs.trim()){
+    const rs=resumenFinal(it,ms,lim||2); if(rs.trim()){
       ch.push(new D.Paragraph({children:[run('Resumen del trimestre',{bold:true,size:19,color:PET})],spacing:{before:80,after:30},keepNext:true}));
       rs.split('\n').filter(x=>x.trim()).forEach(x=>ch.push(P(x,{size:19,align:D.AlignmentType.JUSTIFIED}))); }
     if(com.trim()) ch.push(P('Comentario del trimestre: '+com.trim(),{size:19,italic:true,color:PET})); });
@@ -1419,7 +1447,7 @@ async function informeTrimestral(formato){
   descStatus('Armando el informe trimestral…');
   // El largo de los párrafos se ajusta con el PDF para no pasar de 30 páginas; el Word usa el mismo recorte
   let doc, lim;
-  lim=0; doc=armarInforme(ms,lim);
+  for(lim of [2,1]){ doc=armarInforme(ms,lim); if(doc.getNumberOfPages()<=30) break; }
   const n=doc.getNumberOfPages(), base=`informe_trimestral_${BARRIO||'barrio'}_${ms[0]}_a_${ms[ms.length-1]}`;
   const recorte=n>30?' Pasa de 30 páginas: sacá apartados en la solapa Apartados para acortarlo.':'';
   if(formato==='docx'){

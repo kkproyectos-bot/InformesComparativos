@@ -134,9 +134,14 @@ table.heat td{text-align:center}
 .apm .apml{font-size:13px;font-weight:600;color:var(--text-2);padding-top:6px}
 .apm textarea{min-height:72px;font-size:13px}
 .apcom textarea{min-height:46px;font-size:13px;margin-top:8px}
+.zin.man{border-color:var(--accent);background:var(--accent-soft)}
+.apres{display:grid;grid-template-columns:120px 1fr;gap:8px;margin-top:10px;align-items:start}
+.apres .apml{font-size:13px;font-weight:600;color:var(--accent);padding-top:6px}
+.apres textarea{min-height:96px;font-size:13px;border-color:var(--accent)}
+.apsrc{margin-top:8px}.apsrc summary{cursor:pointer;font-size:12.5px;color:var(--text-2)}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
 .vers{font-size:12px;color:var(--muted);margin-top:2px}
-@media (max-width:640px){.apm{grid-template-columns:1fr}.apm .apml{padding-top:0}}
+@media (max-width:640px){.apm,.apres{grid-template-columns:1fr}.apm .apml{padding-top:0}}
 .dlgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:10px 0}
 .dlgrid .card p{margin:4px 0 12px;font-size:13.5px;color:var(--text-2)}
 </style>
@@ -276,7 +281,7 @@ table.heat td{text-align:center}
   <!-- APARTADOS -->
   <section class="panel" id="p-apart" hidden>
     <h2>Apartados del informe</h2>
-    <p class="sub">Para cada apartado (1.1 a 8) se toma el párrafo destacado en negrita de cada informe mensual; si el apartado no tiene párrafo destacado, se toma el comienzo del texto. Podés corregir los textos, agregar un comentario del trimestre y elegir qué apartados van en el informe trimestral. Los cambios se pierden al cerrar la página.</p>
+    <p class="sub">Para cada apartado (1.1 a 8) se arma un <b>resumen del trimestre</b> que compara los meses: si figura entre las observaciones del informe, el tono de cada mes, los indicadores que más se movieron y los temas que se repiten, aparecen o dejan de mencionarse. Ese resumen es lo que va al informe trimestral (no se copian los párrafos de cada mes). Se arma solo a partir del párrafo destacado de cada informe; podés reescribirlo, agregar un comentario y elegir qué apartados van. Los cambios se pierden al cerrar la página.</p>
     <h3>Conclusión general del trimestre</h3>
     <textarea id="notaTrim" placeholder="Opcional: sale en el resumen ejecutivo del informe trimestral." style="min-height:90px"></textarea>
     <div class="row" style="margin:14px 0 4px">
@@ -323,7 +328,7 @@ table.heat td{text-align:center}
         <label class="chk" id="chkTablero"><input type="checkbox" data-sec="tablero" checked> Estado del tablero <span class="note">(índice por área e ítems)</span></label>
         <label class="chk"><input type="checkbox" data-sec="pendientes" checked> Seguimiento de pendientes</label>
         <label class="chk"><input type="checkbox" data-sec="hallazgos" checked> Hallazgos y notas del analista</label>
-        <label class="chk"><input type="checkbox" data-sec="apartados" checked> Apartados <span class="note">(sólo Excel: el párrafo destacado de cada mes)</span></label>
+        <label class="chk"><input type="checkbox" data-sec="apartados" checked> Apartados <span class="note">(sólo Excel: resumen del trimestre y párrafo destacado de cada mes)</span></label>
       </div>
     </div>
     <div class="row" style="margin-top:14px">
@@ -359,11 +364,14 @@ function unirItems(items){
 }
 
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const PALABRAS = {uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10};
+const PALABRAS = {un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciséis:16,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiún:21,veintiun:21,veintiuno:21,veintiuna:21,veintidós:22,veintidos:22,veintitrés:23,veintitres:23,veinticuatro:24,veinticinco:25,veintiséis:26,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,'treinta y uno':31,'treinta y un':31};
 
 function num(s){ if(s==null) return null; s=String(s).trim(); if(PALABRAS[s.toLowerCase()]!=null) return PALABRAS[s.toLowerCase()];
   if(/^\d{1,3}(\.\d{3})+$/.test(s)) return +s.replace(/\./g,'');
-  return +s.replace(',', '.'); }
+  const v=+s.replace(',', '.'); return isNaN(v)?null:v; }
+// "6 (seis)", "seis (6)", "1 (un)": devuelve el número, esté en cifras o en letras
+const N2=(a,b)=>{ const x=num(a); return x!=null?x:num(b); };
+const NUM_RE='(\\d+|[a-záéíóúñ]+(?: y [a-z]+)?) \\((\\d+|[a-záéíóúñ ]+)\\)';
 function hhmm(t){ const [h,m]=t.split(':').map(Number); return h*60+m; }
 
 function extraer(raw){
@@ -375,38 +383,69 @@ function extraer(raw){
   r.visitas_auditoria = vis.length || null;
   if(vis.length){ let tot=0, noct=0; vis.forEach(v=>{ let a=hhmm(v[2]), b=hhmm(v[3]); if(b<a) b+=1440; tot+=b-a; if(a<6*60||a>=22*60) noct++; });
     r.horas_auditoria = +(tot/60).toFixed(2); r.visitas_nocturnas = noct; }
-  r.dias_supervisor = num(g(/Supervisor Sr\.? [A-ZÁÉÍÓÚa-záéíóúñ ]+? registró presencia en el objetivo durante un total de (\d+)/));
-  r.dias_jefe_servicio = num(g(/Jefe de Servicio Sr\.? [A-Za-záéíóúñ ]+? registró presencia en el objetivo durante un total de (\d+)/)) ?? 0;
-  r.dias_reemplazo = num(g(/estuvo presente en el objetivo un total de (\d+)/));
-  r.bajas = num(g(/se realizaron un total de (\d+) \(\w+\) (?:bajas|modificaciones)/));
-  r.altas = num(g(/incorporación de (\d+) \(\w+\) nuev[oa]s/));
-  r.hab_vigente = num(g(/el ([\d,]+) ?% del personal de \w+ asignado al predio posee credencial habilitante vigente/));
-  r.hab_tramite = num(g(/el ([\d,]+) ?% del personal se encuentra con la credencial en trámite/));
-  r.hab_no_iniciado = num(g(/el ([\d,]+) ?% del personal aún no ha iniciado/));
+  // Cuerpo del informe: desde el capítulo 1 (después del tablero / resumen inicial)
+  const ci=t.search(/1\. AUDITOR[IÍ]A Y SUPERVISI[OÓ]N/); const cuerpo=ci>=0?t.slice(ci):t;
+  const apartado=(re,fin)=>{ const i=cuerpo.search(re); if(i<0) return ''; const rest=cuerpo.slice(i+5); const j=rest.search(fin); return cuerpo.slice(i, i+5+(j<0?4000:j)); };
+  const gc=(re,i=1)=>{ const m=cuerpo.match(re); return m?m[i]:null; };
+  r.dias_supervisor = num(gc(/Supervisor,? Sr\.? [A-ZÁÉÍÓÚa-záéíóúñ ]+?,? registró presencia en el objetivo durante (?:un total de )?(\d+)/));
+  r.dias_jefe_servicio = num(gc(/Jefe de Servicio,? Sr\.? [A-Za-záéíóúñ ]+?,? registró presencia en el objetivo durante (?:un total de )?(\d+)/))
+     ?? num(gc(/Jefe de Servicio,? Sr\.? (?:Sr\.|Sra\.|[^.]){0,300}?(?:registró presencia en el objetivo durante (?:un total de )?|efectuó visitas al objetivo en )(\d+)/));
+  r.dias_reemplazo = num(gc(/estuvo presente en el objetivo un total de (\d+)/))
+     ?? num(gc(/(?:La GS|La VG|La Vigiladora General,?)(?: Sra\.?)? (?:Sr\.|Sra\.|[^.]){0,300}?registró presencia en el objetivo durante (?:un total de )?(\d+)/));
+  // Bajas y altas (apartados 2.2 y 2.3): "3 (tres)", "seis (6)", "1 (un)", "no se registraron…", o contando legajos
+  const bBlk=apartado(/2\.2\.? BAJAS Y CAUSAS/, /2\.3\.? PERSONAL NUEVO/), aBlk=apartado(/2\.3\.? PERSONAL NUEVO/, /2\.4\.? NOVEDADES/);
+  const legajos=b=>(b.match(/Leg\.? ?\d[\d.]*/g)||[]).length;
+  const cuenta=(b,reNo,reNum)=>{ if(!b) return null; if(reNo.test(b)) return 0; const m=b.match(reNum); if(m){ const v=N2(m[1],m[2]); if(v!=null) return v; } const l=legajos(b); return l||null; };
+  r.bajas = cuenta(bBlk, /no se registraron bajas/i, new RegExp('(?:total de|la baja de|registraron) '+NUM_RE+' (?:bajas|GS|modificaciones)','i'));
+  r.altas = cuenta(aBlk, /no se registraron (?:nuevas )?altas/i, new RegExp('(?:incorporación de|total de|registraron) '+NUM_RE+' (?:nuev[oa]s|altas|GS)','i'));
+  if(r.bajas==null) r.bajas = num(g(/se realizaron un total de (\d+) \(\w+\) (?:bajas|modificaciones)/));
+  if(r.altas==null) r.altas = num(g(/incorporación de (\d+) \(\w+\) nuev[oa]s/));
+  r.hab_vigente = num(g(/el ([\d,]+) ?% del personal de \w+ (?:asignado al predio|afectado al objetivo) (?:posee|cuenta con) credencial habilitante vigente/));
+  r.hab_tramite = num(g(/el ([\d,]+) ?% (?:del personal )?se encuentra con (?:la credencial en trámite|el trámite de habilitación en curso)/));
+  r.hab_no_iniciado = num(g(/el ([\d,]+) ?% (?:del personal )?aún no ha iniciado/));
   r.hab_sin_credencial = num(g(/el ([\d,]+) ?% del personal carece de credencial vigente/)) ?? 0;
+  r.hab_vencida = num(g(/el ([\d,]+) ?% del personal posee la credencial vencida/)) ?? num(g(/credenciales vencidas \(([\d,]+) ?%\)/));
   const apl = g(/se aplicaron al personal un total de (\d+) \(\w+\) medidas disciplinarias/);
-  r.medidas_disciplinarias = apl!=null ? num(apl) : (/no se registró la aplicación de sanciones al personal/.test(t) ? 0 : null);
-  r.km_auto = num(g(/kilometraje de ([\d.]+) kil/));
-  r.km_cuatri_420 = num(g(/TRX 420 cc, sin dominio colocado, el cual registraba ([\d.]+) km/));
-  r.km_cuatri_250 = num(g(/TRX 250 cc, sin dominio colocado, el cual registraba ([\d.]+) km/));
-  r.aliara_eventos = num(g(/total aproximado de ([\d.]+) eventos/));
-  r.aliara_alarmas = num(g(/únicamente ([\d.]+) correspondieron a activaciones asociadas a disparos de alarma/));
+  const inf = gc(/se informaron (\w+)(?: \(\d+\))? sanciones disciplinarias/);
+  r.medidas_disciplinarias = apl!=null ? num(apl) : inf!=null ? num(inf) : (/no se registró la aplicación de sanciones al personal/.test(t) ? 0 : null);
+  r.km_auto = num(g(/kilometraje de ([\d.]+) kil/)) ?? num(gc(/Kwid, dominio \w+[^.]{0,90}?registraba ([\d.]+) km/));
+  r.km_cuatri_420 = num(gc(/TRX 420 cc,[^.:]{0,40}:?[^.]{0,90}?registraba ([\d.]+) km/));
+  r.km_cuatri_250 = num(gc(/TRX 250 cc,[^.:]{0,40}:?[^.]{0,90}?registraba ([\d.]+) km/));
+  r.aliara_eventos = num(g(/([\d.]+) eventos (?:reportados a través de|en) la plataforma Aliara/i)) ?? num(g(/total aproximado de ([\d.]+) eventos/));
+  r.aliara_alarmas = num(g(/(?:únicamente|De ellos,) ([\d.]+) correspondieron a activaciones asociadas a disparos de alarma/));
   r.aliara_media_zona = num(g(/promedio de ([\d.,]+) eventos de alarma por zona/));
   r.aliara_desvio_zona = num(g(/desvío estándar de ([\d.,]+) ?eventos por zona/));
-  r.aliara_extraordinarios = num(g(/se contabilizó un total de ([\d.]+) eventos, (?:representando|equivalentes)/));
-  const piBlock = g(/ACTAS DE INCLUMPLIMIENTO.*?(?=7\. NOVEDADES DE SEGURIDAD)/,0) || '';
-  const nuevos = new Set([...piBlock.matchAll(/Pedido de Informe N[º°]\s?(\d+\/\d+):/g)].map(m=>m[1]));
-  const resol = new Set([...piBlock.matchAll(/Resolución del Pedido de Informe N[º°]\s?(\d+\/\d+)/g)].map(m=>m[1]));
+  r.aliara_extraordinarios = num(g(/se contabilizó un total de ([\d.]+) eventos, (?:representando|equivalentes)/)) ?? num(g(/representaron ([\d.]+) eventos, equivalentes al [\d,]+ ?% del total de disparos/));
+  const piBlock = (cuerpo.match(/ACTAS DE INCL?UMPLIMIENTO.*?(?=7\. NOVEDADES DE SEGURIDAD)/)||[''])[0];
+  const nuevos = new Set([...piBlock.matchAll(/Pedido de Informe N\.?[º°]\.?\s?(\d+\/\d+):/g)].map(m=>m[1]));
+  const resol = new Set([...piBlock.matchAll(/Resolución del Pedido de Informe N\.?[º°]\.?\s?(\d+\/\d+)/g)].map(m=>m[1]));
   resol.forEach(x=>nuevos.delete(x));
-  r.pedidos_informe = nuevos.size || null;
-  const cnt=(re)=>[...piBlock.matchAll(re)].reduce((a,m)=>a+num(m[1]),0);
-  r.sanciones_graves = cnt(/(\d+|una|dos|tres) \((?:una|dos|tres|cuatro)\) sanci(?:ón|ones) de carácter GRAVE/gi);
-  r.sanciones_leves = cnt(/(\d+|una|dos|tres) \((?:una|dos|tres|cuatro)\) sanci(?:ón|ones) de carácter LEVE/gi);
+  r.pedidos_informe = nuevos.size || (/no se (?:emitieron|confeccionaron) (?:nuevos )?pedidos de informe/i.test(piBlock)?0:null);
+  const cnt=(re)=>[...piBlock.matchAll(re)].reduce((a,m)=>a+(N2(m[1],m[2])||0),0);
+  r.sanciones_graves = cnt(new RegExp(NUM_RE+' sanci(?:ón|ones) de carácter grave','gi'));
+  r.sanciones_leves = cnt(new RegExp(NUM_RE+' sanci(?:ón|ones) de carácter leve','gi'));
   r.faceid_errores = num(g(/detectaron (\w+) identificaciones erróneas/));
-  r.ejercicio = g(/fue considerada (no satisfactoria|satisfactoria)/i);
+  const ej = g(/fue considerad[oa] (no satisfactori[oa]|satisfactori[oa])/i);
+  r.ejercicio = ej ? ej.toLowerCase().replace(/o$/,'a') : null;
   const tab = t.slice(0, 9000);
   r.tablero = [...tab.matchAll(/(\d\.\d?\.?) ([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\/\-–\.: ]+?) +(Cobertura completa|C\/ observaciones - Fallas|C\/ observaciones|C\/ novedades|S\/ modificaciones|Sin registro|Requiere Intervención|Regular|Varias|No Satisfactorio|Incompatibilidad|Satisfactorio|Bueno|Muy Bueno|Sin novedades) \d+/g)]
      .map(m=>({item:(m[1]+' '+m[2]).replace(/\s+/g,' ').trim(), estado:m[3]})).filter((x,i,a)=>a.findIndex(y=>y.item.split(' ')[0]===x.item.split(' ')[0])===i);
+  // Formato nuevo (desde sep-2026): "RESUMEN: OBSERVACION DETALLE ANTECEDENTES" con sólo los ítems observados en el mes
+  r.obs_resumen = r.obs_reiteradas = null;
+  if(!r.tablero.length){
+    const rs=t.match(/RESUMEN: ?OBSERVACI[OÓ]N DETALLE ANTECEDENTES (.*?)(?= Oficina Central| 1\. AUDITOR)/);
+    if(rs){
+      const MES='(?:Enero|Febrero|Marzo|Abril|Mayo|Junio|Julio|Agosto|Septiembre|Setiembre|Octubre|Noviembre|Diciembre)';
+      const reAnt=new RegExp('^(Informes? '+MES+'(?:(?:, | y )'+MES+')*) ?(.*)$');
+      const partes=rs[1].split(/ (\d(?:\.\d)?)(?= |$)/);   // nombre, código, resto, código, …
+      const its=[]; let nombre=partes[0].trim();
+      for(let i=1;i<partes.length;i+=2){ const code=partes[i]; let resto=(partes[i+1]||'').trim(), ant='';
+        const m=resto.match(reAnt); if(m){ ant=m[1]; resto=m[2]; }
+        its.push({item:code+' '+nombre, estado:ant?'Observado (reiterado)':'Observado', antecedentes:ant}); nombre=resto.trim(); }
+      r.tablero=its; r._resumenNuevo=true;
+      r.obs_resumen=its.length; r.obs_reiteradas=its.filter(x=>x.antecedentes).length;
+    }
+  }
   return r;
 }
 
@@ -519,7 +558,7 @@ const CATS={abierto:['Abierto','d-neu'],mejora:['Mejora','d-good'],empeora:['Emp
 
 /* ===================== Estado ===================== */
 // Todo vive sólo en memoria mientras la página está abierta: no se guarda nada en el navegador.
-const VERSION='versión 5', VERSION_FECHA='07/12/2026';   // actualizar en cada cambio de la página
+const VERSION='versión 6', VERSION_FECHA='23/12/2026';   // actualizar en cada cambio de la página
 let DATA={}, ZONES={}, PEND=[], NOTAS={}, CFG=cfgDefault(), OBJ='', BARRIO=null, APART={};
 const BARRIOS={herradura:'Barrio Privado La Herradura', costa:'Costa Esmeralda'};
 function detectarBarrio(txt){
@@ -564,6 +603,7 @@ const IND_H = [
  {g:'Personal', k:'hab_tramite', n:'% personal con credencial en trámite', agg:'last', dir:'none', fmt:'pct1'},
  {g:'Personal', k:'hab_no_iniciado', n:'% sin iniciar trámite (período de prueba)', agg:'last', dir:'down', fmt:'pct1'},
  {g:'Personal', k:'hab_sin_credencial', n:'% sin credencial ni trámite', agg:'last', dir:'down', fmt:'pct1'},
+ {g:'Personal', k:'hab_vencida', n:'% personal con credencial vencida', agg:'last', dir:'down', fmt:'pct1'},
  {g:'Personal', k:'medidas_disciplinarias', n:'Medidas disciplinarias internas (empresa)', agg:'sum', dir:'none', fmt:'int'},
  {g:'Incumplimientos', k:'pedidos_informe', n:'Pedidos de informe emitidos', agg:'sum', dir:'down', fmt:'int'},
  {g:'Incumplimientos', k:'pi_30', n:'Pedidos de informe cada 30 días', agg:'ratio', num:'pedidos_informe', den:'_dias', mult:30, dir:'down', fmt:'dec'},
@@ -589,14 +629,16 @@ const IND_H = [
  {g:'Detección perimetral (ALIARA)', k:'z_cv', n:'Coeficiente de variación entre zonas', agg:'zone', zf:'cv', dir:'down', fmt:'pct'},
  {g:'Detección perimetral (ALIARA)', k:'cable', n:'Eventos de cable cortado', agg:'zone', zf:'cable', dir:'down', fmt:'int'},
  {g:'Estado del tablero', k:'idx_tablero', n:'Índice de estado del tablero (0 a 100)', agg:'avg', dir:'up', fmt:'idx'},
+ {g:'Estado del tablero', k:'obs_resumen', n:'Ítems observados en el resumen inicial del informe', agg:'avg', dir:'down', fmt:'int'},
+ {g:'Estado del tablero', k:'obs_reiteradas', n:'Ítems con observación reiterada (con antecedentes)', agg:'avg', dir:'down', fmt:'int'},
  {g:'Pendientes', k:'pend_abiertos', n:'Temas pendientes abiertos (al cierre)', agg:'last', dir:'down', fmt:'int'},
  {g:'Pendientes', k:'pend_resueltos', n:'Temas resueltos en el período', agg:'sum', dir:'up', fmt:'int'},
  {g:'Pendientes', k:'pend_antig', n:'Antigüedad promedio de los abiertos (al cierre)', agg:'last', dir:'down', fmt:'mes'},
 ];
-const KPI_H=['aliara_alarmas','residual','z_cv','cob_estandar','idx_tablero','pend_abiertos','pedidos_informe','hab_vigente'];
+const KPI_H=['aliara_alarmas','residual','z_cv','cob_estandar','idx_tablero','obs_resumen','pend_abiertos','pedidos_informe','hab_vigente'];
 // Apartado del informe al que pertenece cada indicador (código, o código|comienzo del título)
 const SEC_H={visitas_auditoria:'1.1',horas_auditoria:'1.1',visitas_nocturnas:'1.1',cumpl_aud:'1.1',dias_supervisor:'1.2',dias_jefe_servicio:'1.2',dias_reemplazo:'1.2',cob_estandar:'1.2',
- dotacion:'2.1',bajas:'2.2',rotacion:'2.2',altas:'2.3',saldo:'2.3',hab_vigente:'2.5',cumpl_hab:'2.5',hab_tramite:'2.5',hab_no_iniciado:'2.5',hab_sin_credencial:'2.5',medidas_disciplinarias:'2.7',
+ dotacion:'2.1',bajas:'2.2',rotacion:'2.2',altas:'2.3',saldo:'2.3',hab_vigente:'2.5',cumpl_hab:'2.5',hab_tramite:'2.5',hab_no_iniciado:'2.5',hab_sin_credencial:'2.5',hab_vencida:'2.5',medidas_disciplinarias:'2.7|SANCIO,2.8|SANCIO',
  km_auto:'3.3',kmr_auto:'3.3',kmr_cuatri_420:'3.3',kmr_cuatri_250:'3.3',aliara_eventos:'4.3',aliara_alarmas:'4.3',al_dia:'4.3',aliara_extraordinarios:'4.3',residual:'4.3',z_cv:'4.3',cable:'4.3',
  faceid_errores:'4.4',pedidos_informe:'6.5',sanciones_graves:'6.5',sanciones_leves:'6.5'};
 IND_H.forEach(i=>{ if(SEC_H[i.k]) i.sec=SEC_H[i.k]; });
@@ -679,13 +721,13 @@ function derivados(){
   const ks=keys();
   ks.forEach((k,i)=>{
     const d=DATA[k];
-    d._supjefe=(d.dias_supervisor??0)+(d.dias_jefe_servicio??0); d._stdsup=CFG.std_sup; d._stdaud=CFG.std_aud; d._dias=diasMes(k);
+    d._supjefe=(d.dias_supervisor==null&&d.dias_jefe_servicio==null)?null:(d.dias_supervisor??0)+(d.dias_jefe_servicio??0); d._stdsup=CFG.std_sup; d._stdaud=CFG.std_aud; d._dias=diasMes(k);
     d.saldo=(d.altas!=null&&d.bajas!=null)?d.altas-d.bajas:null;
     d.residual=(d.aliara_alarmas!=null&&d.aliara_extraordinarios!=null)?d.aliara_alarmas-d.aliara_extraordinarios:null;
     d.cumpl_hab=(d.hab_vigente!=null&&CFG.std_hab)?d.hab_vigente/CFG.std_hab:null;
     const it=idxTablero(d.tablero); d.idx_tablero=it.total; d._idx_areas=it.areas;
     const prev=ks[i-1], consecutivo=prev&&mesesEntre(prev,k)===1;
-    ['auto','cuatri_420','cuatri_250'].forEach(v=>{ const a=d['km_'+v], b=consecutivo?DATA[prev]['km_'+v]:null; d['kmr_'+v]=(a!=null&&b!=null)?a-b:null; });
+    ['auto','cuatri_420','cuatri_250'].forEach(v=>{ const a=d['km_'+v], b=consecutivo?DATA[prev]['km_'+v]:null; d['kmr_'+v]=(a!=null&&b!=null&&a>=b)?a-b:null; /* si el odómetro baja, se cambió la unidad */ });
     const con=PEND.filter(p=>p.est&&p.est[k]&&p.est[k].c);
     if(!con.length){ d.pend_abiertos=d.pend_resueltos=d.pend_antig=null; }
     else{
@@ -763,10 +805,11 @@ const incompleto=p=>p.loaded&&p.loaded.length<p.months.length;
 const RAW_ROWS_H=[
  ['visitas_auditoria','Visitas de auditoría'],['horas_auditoria','Horas de auditoría'],['visitas_nocturnas','Visitas nocturnas'],
  ['dias_supervisor','Días Supervisor'],['dias_jefe_servicio','Días Jefe de Servicio'],['dias_reemplazo','Días VG a cargo'],
- ['bajas','Bajas'],['altas','Altas'],['hab_vigente','% credencial vigente'],['hab_tramite','% en trámite'],['hab_no_iniciado','% sin iniciar'],['hab_sin_credencial','% sin credencial'],
+ ['bajas','Bajas'],['altas','Altas'],['hab_vigente','% credencial vigente'],['hab_tramite','% en trámite'],['hab_no_iniciado','% sin iniciar'],['hab_sin_credencial','% sin credencial'],['hab_vencida','% credencial vencida'],
  ['medidas_disciplinarias','Medidas disciplinarias'],['pedidos_informe','Pedidos de informe'],['sanciones_graves','Sanciones graves'],['sanciones_leves','Sanciones leves'],['faceid_errores','Errores FaceId'],
  ['km_auto','Km automóvil'],['km_cuatri_420','Km cuatri 420'],['km_cuatri_250','Km cuatri 250'],
  ['aliara_eventos','ALIARA eventos'],['aliara_alarmas','ALIARA alarmas'],['aliara_media_zona','Media por zona (informe)'],['aliara_desvio_zona','Desvío por zona (informe)'],['aliara_extraordinarios','Alarmas causa identificada'],
+ ['obs_resumen','Ítems observados (resumen inicial)'],['obs_reiteradas','Ítems con observación reiterada'],
  ['ejercicio','Resultado del ejercicio']];
 const RAW_ROWS_C=[
  ['visitas_auditoria','Visitas de auditoría'],['horas_auditoria','Horas de auditoría'],['visitas_nocturnas','Visitas nocturnas'],
@@ -781,8 +824,12 @@ function renderCarga(){
   if(!ks.length){ $('rawTable').innerHTML=''; return; }
   let h='<table><thead><tr><th>Indicador</th>'+ks.map(k=>`<th>${mLabel(k)}</th>`).join('')+'</tr></thead><tbody>';
   if(BARRIO!=='costa') h+='<tr><td>Dotación asignada <span class="note">(carga manual, para la tasa de rotación)</span></td>'+ks.map(m=>`<td><input class="zin" type="number" min="0" data-dot="${m}" value="${DATA[m].dotacion??''}"></td>`).join('')+'</tr>';
-  RAW_ROWS.forEach(([k,n])=>{ h+=`<tr><td>${n}</td>`+ks.map(m=>{const v=DATA[m][k]; return `<td class="num">${v==null?'':(typeof v==='number'?v.toLocaleString('es-AR'):esc(v))}</td>`;}).join('')+'</tr>'; });
-  $('rawTable').innerHTML=h+'</tbody></table>';
+  RAW_ROWS.forEach(([k,n])=>{ h+=`<tr><td>${n}</td>`+ks.map(m=>{const v=DATA[m][k], man=DATA[m]._man&&DATA[m]._man[k];
+      if(k!=='ejercicio'&&(v==null||man)) return `<td><input class="zin${man?' man':''}" type="number" step="any" min="0" data-man="${m}|${k}" value="${v??''}" title="No figura en el texto del informe: podés cargarlo a mano"></td>`;
+      return `<td class="num">${typeof v==='number'?v.toLocaleString('es-AR'):esc(v)}</td>`;}).join('')+'</tr>'; });
+  $('rawTable').innerHTML=h+'</tbody></table><p class="note" style="padding:8px 10px;margin:0">Las celdas con recuadro son datos que no figuran en el texto del informe (por ejemplo, cuando vienen en una imagen). Podés completarlos a mano y se usan en las comparaciones y en el informe trimestral.</p>';
+  $('rawTable').querySelectorAll('[data-man]').forEach(inp=>inp.onchange=()=>{ const [m,k]=inp.dataset.man.split('|'); const d=DATA[m]; d._man=d._man||{};
+    if(inp.value===''){ d[k]=null; delete d._man[k]; } else { d[k]=+inp.value; d._man[k]=true; } refresh(); });
   $('rawTable').querySelectorAll('[data-dot]').forEach(inp=>inp.onchange=()=>{ DATA[inp.dataset.dot].dotacion=inp.value===''?null:+inp.value; refresh(); });
 }
 
@@ -893,7 +940,7 @@ function renderAliara(){
 /* ===================== Render: estado ===================== */
 function tableroItems(){
   const ks=keys(); const items=new Map();
-  ks.forEach(k=>(DATA[k].tablero||[]).forEach(t=>{ const code=t.item.split(' ')[0]; if(!items.has(code)) items.set(code,{item:t.item,e:{}}); items.get(code).e[k]=t.estado; }));
+  ks.forEach(k=>(DATA[k].tablero||[]).forEach(t=>{ const code=t.item.split(' ')[0]; if(!items.has(code)) items.set(code,{item:t.item,e:{}}); const o=items.get(code); o.e[k]=t.estado; if(DATA[k]._resumenNuevo) o.item=t.item; }));
   return [...items.values()];
 }
 const areasCargadas=()=>[...new Set(keys().flatMap(k=>Object.keys(DATA[k]._idx_areas||{})))].sort((a,b)=>+a-+b);
@@ -905,6 +952,7 @@ function renderEstado(){
   const cell=v=>v==null?'<td class="num">—</td>':`<td class="num" style="background:var(${v>=75?'--good-bg':v>=50?'--warn-bg':'--bad-bg'})">${fmt(v,'idx')}</td>`;
   const sinPuntajes=!Object.values(CFG.scores).some(v=>v!=null&&v!=='');
   if(!ks.length||!tableroItems().length) $('idxTable').innerHTML='<p class="note" style="padding:12px">Sin datos de tablero.</p>';
+  else if(!areas.length&&ks.every(k=>!DATA[k].tablero||!DATA[k].tablero.length||DATA[k]._resumenNuevo)) $('idxTable').innerHTML='<p class="note" style="padding:12px">Los informes desde septiembre de 2026 no traen el estado de cada ítem: traen un resumen inicial sólo con los ítems observados (y sus antecedentes). Por eso el índice no se calcula para esos meses; abajo se ve qué ítems se observaron cada mes y en Datos, cuántos fueron.</p>';
   else if(sinPuntajes||!areas.length) $('idxTable').innerHTML='<p class="note" style="padding:12px">Definí el puntaje de cada estado (más abajo) para calcular el índice.</p>';
   else $('idxTable').innerHTML='<table><thead><tr><th>Área</th>'+ks.map(k=>`<th>${mLabel(k)}</th>`).join('')+'</tr></thead><tbody>'+
     areas.map(a=>`<tr><td>${areaNom(a)}</td>`+ks.map(k=>cell(DATA[k]._idx_areas?.[a])).join('')+'</tr>').join('')+
@@ -914,7 +962,7 @@ function renderEstado(){
     ds.push({label:'Índice general',data:ks.map(k=>DATA[k].idx_tablero),borderColor:cssv('--text'),backgroundColor:cssv('--text'),borderWidth:3,pointRadius:5,tension:.2});
     idxChart=new Chart($('idxChart'),{type:'line',data:{labels:ks.map(mLabel),datasets:ds},options:chartOpts('',true,100)}); }
   // Puntajes
-  const est=new Set(Object.keys(CFG.scores)); ks.forEach(k=>(DATA[k].tablero||[]).forEach(t=>est.add(t.estado)));
+  const est=new Set(Object.keys(CFG.scores)); ks.forEach(k=>(DATA[k].tablero||[]).forEach(t=>{ if(!/^Observado/.test(t.estado)) est.add(t.estado); }));
   if(!est.size){ $('scoreTable').innerHTML='<p class="note" style="padding:12px">Los estados aparecen cuando cargás un informe.</p>'; }
   else $('scoreTable').innerHTML='<table><thead><tr><th>Estado</th><th>Puntaje (0 a 3)</th></tr></thead><tbody>'+
     [...est].map(e=>`<tr><td>${esc(e)}</td><td><input class="zin" type="number" min="0" max="3" step="0.5" data-sc="${esc(e)}" value="${CFG.scores[e]??''}"></td></tr>`).join('')+'</tbody></table>';
@@ -976,7 +1024,8 @@ function generarHallazgos(A0,B0){
   secs.push({t:'Resumen de la comparación',l:[`${conDato.length} indicadores con dato en los dos períodos: ${mej.length} mejoran, ${peo.length} empeoran, ${igual.length} sin cambios y ${conDato.length-mej.length-peo.length-igual.length} cambian sin juicio de valor.`]});
   // Tablero
   const mA=A.months.filter(k=>DATA[k]).pop(), mB=B.months.filter(k=>DATA[k]).pop();
-  if(mA&&mB&&tableroItems().length){ const its=tableroItems(); const ch=its.filter(r=>r.e[mA]&&r.e[mB]&&r.e[mA]!==r.e[mB]);
+  if(mA&&mB&&tableroItems().length){ const ev=(r,k)=>r.e[k]||(DATA[k]&&DATA[k]._resumenNuevo&&Object.keys(r.e).some(x=>DATA[x]&&DATA[x]._resumenNuevo)?'Sin observación':null);
+    const its=tableroItems().filter(r=>ev(r,mA)||ev(r,mB)).map(r=>({...r,e:{...r.e,[mA]:ev(r,mA),[mB]:ev(r,mB)}})); const ch=its.filter(r=>r.e[mA]&&r.e[mB]&&r.e[mA]!==r.e[mB]);
     const l=(DATA[mA].idx_tablero!=null&&DATA[mB].idx_tablero!=null)?[`Índice general: ${fmt(DATA[mA].idx_tablero,'idx')} (${mLabel(mA)}) → ${fmt(DATA[mB].idx_tablero,'idx')} (${mLabel(mB)}).`]:[];
     l.push(ch.length?`${ch.length} de ${its.length} ítems cambiaron de estado:`:`Ninguno de los ${its.length} ítems cambió de estado entre ${mLabel(mA)} y ${mLabel(mB)}.`);
     ch.forEach(r=>l.push(`${r.item}: ${r.e[mA]} → ${r.e[mB]}`));
@@ -1026,7 +1075,7 @@ function apartadosLista(){
   const cmp=(a,b)=>{ const x=a.code.split('.').map(Number), y=b.code.split('.').map(Number); for(let i=0;i<3;i++){ const d=(x[i]??-1)-(y[i]??-1); if(d) return d; } return 0; };
   return [...map.values()].sort(cmp);
 }
-function matchSec(sec,item){ const [c,h]=sec.split('|'); return item.code===c&&(!h||nk(item.title).startsWith(h)); }
+function matchSec(sec,item){ return sec.split(',').some(alt=>{ const [c,h]=alt.split('|'); return item.code===c&&(!h||nk(item.title).startsWith(h)); }); }
 const indsDe=item=>IND.filter(i=>i.sec&&matchSec(i.sec,item));
 const apGet=key=>APART[key]=APART[key]||{inc:true,com:'',txt:{}};
 const apInc=key=>!(APART[key]&&APART[key].inc===false);
@@ -1037,15 +1086,115 @@ function renderApartados(){
   if(!ks.length){ box.innerHTML='<p class="note">Cargá al menos un informe.</p>'; $('apResumen').textContent=''; return; }
   box.innerHTML=L.map(it=>{ const inc=apInc(it.key), ni=indsDe(it).length;
     return `<div class="apcard${inc?'':' off'}"><div class="aphead"><label><input type="checkbox" data-ainc="${esc(it.key)}"${inc?' checked':''}> <b>${esc(it.code)} ${esc(it.title)}</b></label><span class="note">${ni?ni+(ni>1?' indicadores':' indicador'):'sin indicadores'}</span></div>`+
+      `<div class="apres"><div class="apml">Resumen del trimestre<br><span class="note" style="font-weight:400">${(APART[it.key]||{}).res?'escrito por vos · <a href="#" data-ares0="'+esc(it.key)+'">volver al automático</a>':'automático, podés corregirlo'}</span></div><textarea data-ares="${esc(it.key)}" rows="4">${esc((APART[it.key]||{}).res||resumenApartado(it,ks.slice(-3)))}</textarea></div>`+
+      `<details class="apsrc"><summary>Texto destacado de cada informe (fuente del resumen; no se copia en el informe trimestral)</summary>`+
       ks.map(k=>{ const sc=it.por[k];
-        return `<div class="apm"><div class="apml">${mLabel(k)}${!sc?'<br><span class="note" style="font-weight:400">no figura en el informe</span>':(sc.fb?'<br><span class="note" style="font-weight:400">sin destacado: comienzo del texto</span>':'')}</div><textarea data-atxt="${esc(it.key)}" data-am="${k}" placeholder="Sin texto para este mes">${esc(txtMes(it,k))}</textarea></div>`; }).join('')+
+        return `<div class="apm"><div class="apml">${mLabel(k)}${!sc?'<br><span class="note" style="font-weight:400">no figura en el informe</span>':(sc.fb?'<br><span class="note" style="font-weight:400">sin destacado: comienzo del texto</span>':'')}</div><textarea data-atxt="${esc(it.key)}" data-am="${k}" placeholder="Sin texto para este mes">${esc(txtMes(it,k))}</textarea></div>`; }).join('')+'</details>'+
       `<div class="apcom"><textarea data-acom="${esc(it.key)}" placeholder="Comentario del trimestre para este apartado (opcional)">${esc((APART[it.key]||{}).com||'')}</textarea></div></div>`; }).join('');
   const resumen=()=>{ const n=L.filter(it=>apInc(it.key)).length; $('apResumen').textContent=`${n} de ${L.length} apartados van en el informe trimestral.`; };
   box.querySelectorAll('[data-ainc]').forEach(c=>c.onchange=()=>{ apGet(c.dataset.ainc).inc=c.checked; c.closest('.apcard').classList.toggle('off',!c.checked); resumen(); });
-  box.querySelectorAll('[data-atxt]').forEach(t=>t.oninput=()=>{ apGet(t.dataset.atxt).txt[t.dataset.am]=t.value; });
+  box.querySelectorAll('[data-atxt]').forEach(t=>{ t.oninput=()=>{ apGet(t.dataset.atxt).txt[t.dataset.am]=t.value; }; t.onchange=()=>{ const o=APART[t.dataset.atxt]; if(!o||!o.res){ const it=L.find(x=>x.key===t.dataset.atxt), ta=box.querySelector(`[data-ares="${CSS.escape(t.dataset.atxt)}"]`); if(it&&ta) ta.value=resumenApartado(it,ks.slice(-3)); } }; });
   box.querySelectorAll('[data-acom]').forEach(t=>t.oninput=()=>{ apGet(t.dataset.acom).com=t.value; });
+  box.querySelectorAll('[data-ares]').forEach(t=>t.oninput=()=>{ apGet(t.dataset.ares).res=t.value; });
+  box.querySelectorAll('[data-ares0]').forEach(a=>a.onclick=e=>{ e.preventDefault(); apGet(a.dataset.ares0).res=null; renderApartados(); });
   resumen();
 }
+
+/* ===================== Resumen comparativo por apartado ===================== */
+// Sin copiar los párrafos: se extraen los temas de cada mes (frases clave), se comparan entre meses
+// (qué se repite, qué aparece, qué deja de mencionarse) y se valora el tono de cada mes.
+const RS_STOP=new Set(('a al algo algún alguna algunas algunos ante antes aquel aquella aquellas aquellos así asimismo aun aunque bajo bien cada como con contra cual cuales cuando cuyo cuya de del desde donde dos durante el ella ellas ellos en entre era eran es esa esas ese eso esos esta estas este esto estos fue fueron ha han hasta hay la las le les lo los más mas mediante mientras muy ni no nos o otra otras otro otros para pero por porque que quien se sea según ser si sí sin sino sobre su sus tal también tanto toda todas todo todos tras un una unas uno unos y ya '+
+ 'mes meses período periodo análisis objetivo presente informe informes mensual respecto embargo obstante través parte manera forma caso casos relación línea precedentes anterior anteriores particular general generales situación situaciones '+
+ 'enero febrero marzo abril mayo junio julio agosto septiembre setiembre octubre noviembre diciembre dicha dicho dichas dichos misma mismo mismas mismos cuales distintos distintas determinadas determinados diversas diversos varias varios mayor menor gran parte nivel niveles momento fecha día días vez veces '+
+ 'únicamente principalmente especialmente particularmente adecuada adecuado correspondiente correspondientes respectiva respectivo efectivamente debidamente nuevamente oportunamente igualmente finalmente además sostenida sostenido continuidad cuyo cuyos cuya cuyas cuanto largo mantuvo sostuvo tuvo hubo persisten persiste continúan continúa presenta presentan suscribe requiere requieren permite existe existen corresponde cuenta cuentan resulta resultan encuentra encuentran mantiene mantienen evidencia evidencian necesidad total cantidad leve significativa significativo importante relevante relevantes previamente siguientes siguiente nuevo nueva nuevos nuevas pese sido seis cinco cuatro tres siete ocho nueve diez permita dar resto horas hora transcurso lunes martes miércoles jueves viernes sábado domingo términos totalidad medios posible avances información escenario actividades tareas habituales especial atención uso habitual').split(/\s+/));
+const RS_CONN=new Set(['de','del','la','las','los','el','al','en','y','e']);
+const RS_VERBO=/(?:ó|aron|ieron|ando|iendo|aba|aban|ía|ían|ará|arán|ase|iese|ándose|iéndose|ándolo|ar|er|ir|arse|erse|irse|ado|ados|ida|idas|ido|idos|ada|adas)$/i;
+const RS_POS=/satisfactori|favorable|estable|correct|mejora|optim|operativ|normaliz|regulariz|subsan|cumpli|adecuad|sin novedad|sin observ|resuelt|completa|ampliamente|holgadamente/gi;
+const RS_NEG=/deficien|falla|inconsisten|incumpl|no satisfactori|oportunidades de mejora|persist|demora|afectaci|pendiente|anomal|irregular|vencid|faltante|sin resolver|reiterad|incidenci|inconvenient|desbalance|reducid|incompleta|preocup|riesgo|sanci|daño|rotura|corte|congel|ausen/gi;
+const rsNorm=w=>w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const rsStem=w=>{ const n=rsNorm(w).replace(/[^a-z0-9]/g,''); return /^\d+$/.test(n)?null:n.replace(/(es|s)$/,'').slice(0,6); };
+function rsFrases(txt){
+  const toks=String(txt||'').replace(/[“”"()]/g,' ').split(/(\s+|[.,;:!?¿¡–—]+)/).filter(x=>x&&x.trim());
+  const frases=[]; let cur=[];
+  const content=w=>/^[A-Za-zÁÉÍÓÚÑÜáéíóúñü][\wÁÉÍÓÚÑÜáéíóúñü\-\/]{2,}$/.test(w)&&!RS_STOP.has(rsNorm(w))&&!RS_STOP.has(w.toLowerCase())&&!/mente$/i.test(w)&&!(RS_VERBO.test(w)&&w[0]===w[0].toLowerCase()&&w.length>4&&!/ción$|sión$|dad$/.test(w));
+  const cerrar=()=>{ while(cur.length&&!content(cur[cur.length-1])&&!/^\d+$/.test(cur[cur.length-1])) cur.pop(); if(cur.filter(content).length) frases.push(cur.join(' ')); cur=[]; };
+  toks.forEach((w,i)=>{
+    if(content(w)) cur.push(w);
+    else if(/^\d+$/.test(w)&&cur.length) cur.push(w);
+    else if(cur.length&&RS_CONN.has(w.toLowerCase())&&content(toks[i+1]||'')&&!['y','e'].includes(w.toLowerCase())) cur.push(w);
+    else cerrar(); });
+  cerrar();
+  return frases.filter(f=>f.length>3).map(f=>({f, st:new Set(f.split(' ').filter(content).map(rsStem).filter(Boolean))}));
+}
+function rsTono(txt){ const t=String(txt||''); const n=(t.match(RS_NEG)||[]).length, p=(t.replace(/no satisfactori\w*/gi,' ').match(RS_POS)||[]).length;
+  if(!t.trim()) return null; if(p>=n+2) return 'favorable'; if(n>=p+2) return 'desfavorable'; return 'con observaciones'; }
+const rsLista=a=>a.length<=1?(a[0]||''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+const rsMes=k=>MESES[+k.split('-')[1]-1];
+// Elige para cada grupo de temas la frase más corta y legible, sin repetir raíces
+const rsSolo=f=>f.length>=8&&!/(?:iv[oa]s?|ori[oa]s?|bles?|ales?)$/i.test(f)&&(!/a$/i.test(f)||/(?:ia|ura|ncia)$/i.test(f));
+function rsElegir(frases,stems,max,multi){
+  const usadas=new Set(), out=[];
+  frases.filter(x=>[...x.st].some(s=>stems.has(s))&&(multi?x.st.size>=2:(x.st.size>=2||rsSolo(x.f)))).sort((a,b)=>(b.st.size>=2)-(a.st.size>=2)||b.st.size-a.st.size||a.f.length-b.f.length)
+    .forEach(x=>{ if(out.length>=max) return; const ok=[...x.st].filter(s=>stems.has(s)); const nuevos=ok.filter(s=>!usadas.has(s)); if(!nuevos.length||ok.length<Math.ceil(x.st.size*0.75)||x.f.split(' ').length>6||[...x.st].some(s=>usadas.has(s))) return; x.st.forEach(s=>usadas.add(s)); out.push(x.f.replace(/^[A-ZÁÉÍÓÚ][a-záéíóúñ]/,c=>/^[A-ZÁÉÍÓÚ][a-záéíóúñ]+ [A-Z0-9]/.test(x.f)?c:c.toLowerCase())); });
+  return out;
+}
+function resumenTemas(textos,ms){
+  const F=ms.map((k,i)=>rsFrases(textos[i])); const S=F.map(fr=>new Set(fr.flatMap(x=>[...x.st])));
+  const con=ms.map((k,i)=>!!(textos[i]&&textos[i].trim())); const idx=ms.map((k,i)=>i).filter(i=>con[i]);
+  const out=[];
+  if(idx.length>=2){
+    const comunes=new Set([...S[idx[0]]].filter(s=>idx.every(i=>S[i].has(s))));
+    const last=idx[idx.length-1], prevs=idx.slice(0,-1);
+    const nuevos=new Set([...S[last]].filter(s=>!prevs.some(i=>S[i].has(s))));
+    const dejan=new Set([...S[idx[0]]].filter(s=>!idx.slice(1).some(i=>S[i].has(s))));
+    const c=rsElegir(F[last],comunes,4), n=rsElegir(F[last],nuevos,3,true), d=rsElegir(F[idx[0]],dejan,3,true);
+    if(c.length) out.push(`Temas que se repiten: ${rsLista(c)}.`);
+    if(n.length) out.push(`Aparece en ${rsMes(ms[last])}: ${rsLista(n)}.`);
+    if(d.length) out.push(`Sólo en ${rsMes(ms[idx[0]])}, luego deja de mencionarse: ${rsLista(d)}.`);
+  } else if(idx.length===1){ const t=rsElegir(F[idx[0]],S[idx[0]],4,true); if(t.length) out.push(`Sólo se menciona en ${rsMes(ms[idx[0]])}: ${rsLista(t)}.`); }
+  return out;
+}
+
+const rsCode=c=>String(c||'').replace(/\.$/,'');
+// Agrupa meses con el mismo valor: "con observaciones en septiembre; favorable en octubre y noviembre"
+function rsPorMes(vals,ms){ const g=[]; vals.forEach((v,i)=>{ if(v==null) return; if(g.length&&g[g.length-1].v===v) g[g.length-1].m.push(rsMes(ms[i])); else g.push({v,m:[rsMes(ms[i])]}); }); return g; }
+function resumenApartado(it,ms){
+  const L=[], tx=ms.map(k=>txtMes(it,k));
+  // 1) Lugar en el tablero / resumen de observaciones del informe
+  if(BARRIO==='herradura'){
+    const est=ms.map(k=>{ const d=DATA[k]; if(!d||!d.tablero||!d.tablero.length) return undefined; const t=d.tablero.find(x=>rsCode(x.item.split(' ')[0])===rsCode(it.code)); return t||null; });
+    const nuevos=ms.filter((k,i)=>DATA[k]&&DATA[k]._resumenNuevo);
+    if(nuevos.length){
+      const obs=ms.filter((k,i)=>est[i]&&DATA[k]._resumenNuevo), no=ms.filter((k,i)=>est[i]===null&&DATA[k]._resumenNuevo);
+      if(obs.length){ const ult=est[ms.indexOf(obs[obs.length-1])]; L.push(`Figura entre las observaciones del resumen del informe en ${rsLista(obs.map(rsMes))}${no.length?`, y no en ${rsLista(no.map(rsMes))}`:''}`+(ult&&ult.antecedentes?` (observación reiterada; antecedentes: ${ult.antecedentes.replace(/^Informes? /,'').toLowerCase()}).`:'.')); }
+
+    }
+    const viejos=ms.map((k,i)=>DATA[k]&&!DATA[k]._resumenNuevo&&est[i]?est[i].estado:null);
+    const gv=rsPorMes(viejos,ms); if(gv.length) L.push('Estado en el tablero del informe: '+gv.map(x=>`${x.v} en ${rsLista(x.m)}`).join('; ')+'.');
+  }
+  // Ejercicios: el resultado viene explícito en el informe
+  if(/EJERCICIO/i.test(it.title)){ const g=rsPorMes(ms.map(k=>DATA[k]?.ejercicio||null),ms); if(g.length) L.push('Resultado del ejercicio: '+g.map(x=>`${x.v.replace(/a$/,'o')} en ${rsLista(x.m)}`).join('; ')+'.'); }
+  // 2) Valoración general de cada mes (según el tono del texto del informe)
+  const tonos=ms.map((k,i)=>rsTono(tx[i])); const gt=/EJERCICIO/i.test(it.title)?[]:rsPorMes(tonos,ms);
+  if(gt.length){ const ord={'favorable':2,'con observaciones':1,'desfavorable':0}; const a=gt[0].v, b=gt[gt.length-1].v;
+    const tend=gt.length>1?(ord[b]>ord[a]?' Muestra una evolución favorable en el trimestre.':ord[b]<ord[a]?' Muestra un deterioro en el trimestre.':''):'';
+    const todos=gt.length===1&&gt[0].m.length===ms.length&&ms.length>1;
+    L.push('Tono del informe: '+(todos?`${gt[0].v} en ${ms.length===3?'los tres meses':'todos los meses'}`:gt.map(x=>`${x.v} en ${rsLista(x.m)}`).join('; '))+'.'+tend); }
+  // 3) Indicadores del apartado que más se movieron
+  const mov=indsDe(it).filter(ind=>!/^km_/.test(ind.k)).map(ind=>{ const v=ms.map(k=>aggregate(ind,[k])); const ok=v.filter(x=>x!=null); if(ok.length<2) return null;
+      const a=ok[0], b=ok[ok.length-1]; const rel=a?Math.abs(b-a)/Math.abs(a):(b?1:0); return {ind,v,a,b,rel}; }).filter(Boolean);
+  const cambios=mov.filter(m=>m.a!==m.b).sort((x,y)=>y.rel-x.rel).slice(0,3), quietos=mov.filter(m=>m.a===m.b);
+  if(cambios.length) L.push('En los números: '+cambios.map(m=>{ const subio=m.b>m.a; const juicio=m.ind.dir==='none'?'':(subio===(m.ind.dir==='up')?' (mejora)':' (empeora)');
+      return `${m.ind.n.charAt(0).toLowerCase()+m.ind.n.slice(1)} ${subio?'sube':'baja'} de ${fmt(m.a,m.ind.fmt)} a ${fmt(m.b,m.ind.fmt)}${juicio}`; }).join('; ')+'.');
+  if(quietos.length&&!cambios.length) L.push('Los indicadores del apartado no cambiaron en el trimestre.');
+  // 4) Temas que se repiten, aparecen o dejan de mencionarse
+  L.push(...resumenTemas(tx,ms));
+  const sin=ms.filter((k,i)=>!(tx[i]&&tx[i].trim())); if(sin.length&&sin.length<ms.length) L.push(`Sin mención en el informe de ${rsLista(sin.map(rsMes))}.`);
+  return L.join(' ');
+}
+
+// Resumen que va al informe: el escrito por el usuario o, si no hay, el automático
+const resumenFinal=(it,ms)=>{ const o=APART[it.key]; return (o&&o.res!=null&&o.res.trim())?o.res:resumenApartado(it,ms); };
 
 /* ===================== Informe trimestral (PDF) ===================== */
 const mesesInforme=()=>keys().slice(-3);
@@ -1111,11 +1260,16 @@ function armarInforme(ms,lim){
 
   // Resumen ejecutivo
   nueva(); h1('Resumen ejecutivo');
-  h2('Indicadores principales'); tablaInd(KPI_KEYS.map(k=>IND.find(i=>i.k===k)).filter(Boolean));
-  if(BARRIO==='herradura'&&areasCargadas().length){ h2('Índice de estado del tablero por área (0 a 100)');
-    const ar=areasCargadas(), iv=[...ar.map(a=>ms.map(k=>DATA[k]._idx_areas?.[a])),ms.map(k=>DATA[k].idx_tablero)];
+  const conDato=ind=>ms.some(k=>aggregate(ind,[k])!=null);
+  h2('Indicadores principales'); tablaInd(KPI_KEYS.map(k=>IND.find(i=>i.k===k)).filter(Boolean).filter(conDato));
+  if(BARRIO==='herradura'&&ms.some(k=>DATA[k].idx_tablero!=null)){ h2('Índice de estado del tablero por área (0 a 100)');
+    const ar=areasCargadas().filter(a=>ms.some(k=>DATA[k]._idx_areas?.[a]!=null)), iv=[...ar.map(a=>ms.map(k=>DATA[k]._idx_areas?.[a])),ms.map(k=>DATA[k].idx_tablero)];
     doc.autoTable({...base,startY:y,head:[['Área',...ms.map(mLabel)].map(T)],body:[...ar.map((a,i)=>[T(areaNom(a)),...iv[i].map(v=>T(fmt(v,'idx')))]),['Índice general',...iv[iv.length-1].map(v=>T(fmt(v,'idx')))]],columnStyles:{0:{cellWidth:80}},
       didParseCell:dt=>{ if(dt.section==='body'&&dt.column.index>0){ const v=iv[dt.row.index]?.[dt.column.index-1]; dt.cell.styles.halign='right'; if(v!=null) dt.cell.styles.fillColor=v>=75?[230,244,234]:v>=50?[255,244,214]:[253,236,234]; } } }); after(); }
+  const obsIt=BARRIO==='herradura'?tableroItems().filter(r=>ms.some(k=>DATA[k]&&DATA[k]._resumenNuevo&&r.e[k])):[];
+  if(obsIt.length){ h2('Ítems observados en el resumen inicial de cada informe');
+    doc.autoTable({...base,startY:y,head:[['Ítem',...ms.map(mLabel)].map(T)],body:obsIt.map(r=>[T(r.item),...ms.map(k=>T(r.e[k]?(r.e[k]==='Observado (reiterado)'?'Reiterado':'Observado'):(DATA[k]&&DATA[k]._resumenNuevo?'-':'s/d')))]),columnStyles:{0:{cellWidth:80}},
+      didParseCell:dt=>{ if(dt.section==='body'&&dt.column.index>0){ dt.cell.styles.halign='center'; const v=dt.cell.raw; if(v==='Reiterado') dt.cell.styles.fillColor=[253,236,234]; else if(v==='Observado') dt.cell.styles.fillColor=[255,244,214]; } } }); after(); }
   if(ms.length>1){ const Hh=generarHallazgos(pA,pB); h2(`Principales cambios entre ${mesLargo(ms[0])} y ${mesLargo(ms[ms.length-1])}`);
     Hh.secs.filter(sc=>!/^Resumen/.test(sc.t)).forEach(sc=>{ salto(20); parr(sc.t,{bold:true,size:9}); y+=0.5; sc.l.slice(0,6).forEach(x=>parr('- '+x,{size:8.6,indent:3})); y+=2; }); }
   if(NOTAS.trim&&NOTAS.trim.trim()){ h2('Conclusión general del trimestre'); NOTAS.trim.split('\n').filter(x=>x.trim()).forEach(x=>{ parr(x,{size:9}); y+=1.2; }); }
@@ -1126,17 +1280,17 @@ function armarInforme(ms,lim){
 
   // Apartados
   nueva(); h1('Detalle por apartado');
-  parr('Para cada apartado se transcribe el párrafo destacado de cada informe mensual (recortado cuando es extenso) y, cuando corresponde, los indicadores del apartado y su variación en el trimestre.',{italic:true,size:8.5,color:[82,81,78]}); y+=3;
+  parr('Para cada apartado se resume la comparación de los meses del trimestre (qué se repite, qué aparece y cómo evolucionan los indicadores) y, cuando corresponde, se muestran los indicadores del apartado y su variación.',{italic:true,size:8.5,color:[82,81,78]}); y+=3;
   apartadosLista().forEach(it=>{ if(!apInc(it.key)) return;
-    const inds=indsDe(it), tx=ms.map(k=>txtMes(it,k)), com=(APART[it.key]||{}).com||'';
+    const inds=indsDe(it).filter(conDato), tx=ms.map(k=>txtMes(it,k)), com=(APART[it.key]||{}).com||'';
     if(!inds.length&&!tx.some(x=>x&&x.trim())&&!com.trim()) return;
     salto(48); doc.setFillColor(217,238,234); doc.rect(M,y-4.6,W-2*M,7,'F'); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...AZ);
     doc.text(doc.splitTextToSize(T(it.code+' '+it.title),W-2*M-4)[0],M+2,y); doc.setTextColor(0); y+=6;
     if(inds.length) tablaInd(inds,7.3);
     if(BARRIO==='herradura'&&it.code==='4.3'){ const zb=ms.map(k=>{ const v=zoneVec([k],'alarmas'); if(!v) return null; const t=sum(v), mx=v.indexOf(Math.max(...v)); return [T(mLabel(k)),T(fmt(t,'int')),T(fmt(zoneStat(v,'mean'),'dec')),T(fmt(zoneStat(v,'cv'),'pct')),T(`Z${mx+1} (${t?fmt(v[mx]/t,'pct'):'-'})`)]; }).filter(Boolean);
       if(zb.length){ doc.autoTable({...base,startY:y,head:[['Mes','Alarmas por zona (total)','Media por zona','CV entre zonas','Zona con más']],body:zb,styles:{...base.styles,fontSize:7.3}}); after(); } }
-    ms.forEach((k,j)=>{ const t=(tx[j]||'').trim(); salto(18); doc.setFont('helvetica','bold'); doc.setFontSize(8.8); doc.setTextColor(...AZ); doc.text(T(mesLargo(k)),M,y); doc.setTextColor(0); y+=4.2;
-      parr(t?recortar(t,lim):'Sin mención en el informe de este mes.',{size:8.8,italic:!t,color:t?[0,0,0]:[124,122,116]}); y+=1.8; });
+    const rs=resumenFinal(it,ms); if(rs.trim()){ salto(18); doc.setFont('helvetica','bold'); doc.setFontSize(8.8); doc.setTextColor(...AZ); doc.text(T('Resumen del trimestre'),M,y); doc.setTextColor(0); y+=4.2;
+      rs.split('\n').filter(x=>x.trim()).forEach(x=>{ parr(x,{size:8.8}); y+=1.2; }); y+=0.6; }
     if(com.trim()){ parr('Comentario del trimestre: '+com.trim(),{size:8.8,italic:true,color:[31,95,139]}); y+=1.5; }
     y+=3; });
 
@@ -1213,11 +1367,16 @@ async function armarWord(ms,lim){
   ['Resumen ejecutivo',...(specs.length?['Evolución de los indicadores principales']:[]),'Detalle por apartado',...(pend.length?['Seguimiento de pendientes']:[])].forEach((x,i)=>ch.push(P(`${i+1}. ${x}`,{size:22,indent:300})));
   // Resumen ejecutivo
   ch.push(H1(num1('Resumen ejecutivo'),true));
-  ch.push(H2('Indicadores principales')); ch.push(tablaInd(KPI_KEYS.map(k=>IND.find(i=>i.k===k)).filter(Boolean)));
-  if(BARRIO==='herradura'&&areasCargadas().length){ ch.push(H2('Índice de estado del tablero por área (0 a 100)'));
-    const ar=areasCargadas(), iv=[...ar.map(a=>ms.map(k=>DATA[k]._idx_areas?.[a])),ms.map(k=>DATA[k].idx_tablero)];
+  const conDato=ind=>ms.some(k=>aggregate(ind,[k])!=null);
+  ch.push(H2('Indicadores principales')); ch.push(tablaInd(KPI_KEYS.map(k=>IND.find(i=>i.k===k)).filter(Boolean).filter(conDato)));
+  if(BARRIO==='herradura'&&ms.some(k=>DATA[k].idx_tablero!=null)){ ch.push(H2('Índice de estado del tablero por área (0 a 100)'));
+    const ar=areasCargadas().filter(a=>ms.some(k=>DATA[k]._idx_areas?.[a]!=null)), iv=[...ar.map(a=>ms.map(k=>DATA[k]._idx_areas?.[a])),ms.map(k=>DATA[k].idx_tablero)];
     const fc=v=>v==null?null:[v>=75?'E3F3E7':v>=50?'FFF4D6':'FDECEA','0F2523'];
     ch.push(tabla(['Área',...ms.map(mLabel)],[...ar.map((a,i)=>[areaNom(a),...iv[i].map(v=>fmt(v,'idx'))]),['Índice general',...iv[iv.length-1].map(v=>fmt(v,'idx'))]],iv.map(r=>[null,...r.map(fc)]))); }
+  const obsIt=BARRIO==='herradura'?tableroItems().filter(r=>ms.some(k=>DATA[k]&&DATA[k]._resumenNuevo&&r.e[k])):[];
+  if(obsIt.length){ ch.push(H2('Ítems observados en el resumen inicial de cada informe'));
+    const vv=r=>ms.map(k=>r.e[k]?(r.e[k]==='Observado (reiterado)'?'Reiterado':'Observado'):(DATA[k]&&DATA[k]._resumenNuevo?'-':'s/d'));
+    ch.push(tabla(['Ítem',...ms.map(mLabel)],obsIt.map(r=>[r.item,...vv(r)]),obsIt.map(r=>[null,...vv(r).map(v=>v==='Reiterado'?['FDECEA','C62828']:v==='Observado'?['FFF4D6','7A5A00']:null)]))); }
   if(ms.length>1){ const pA={label:mLabel(ms[0]),months:[ms[0]],loaded:[ms[0]]}, pB={label:mLabel(ms[ms.length-1]),months:[ms[ms.length-1]],loaded:[ms[ms.length-1]]};
     const Hh=generarHallazgos(pA,pB); ch.push(H2(`Principales cambios entre ${mesLargo(ms[0])} y ${mesLargo(ms[ms.length-1])}`));
     Hh.secs.filter(sc=>!/^Resumen/.test(sc.t)).forEach(sc=>{ ch.push(P(sc.t,{bold:true,size:19,before:80})); sc.l.slice(0,6).forEach(x=>ch.push(P(x,{size:18,bullet:true,after:30}))); }); }
@@ -1231,17 +1390,17 @@ async function armarWord(ms,lim){
     if(filas.length) ch.push(new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},borders:{...noB,insideHorizontal:noB.top,insideVertical:noB.top},rows:filas})); }
   // Apartados
   ch.push(H1(num1('Detalle por apartado'),true));
-  ch.push(P('Para cada apartado se transcribe el párrafo destacado de cada informe mensual (recortado cuando es extenso) y, cuando corresponde, los indicadores del apartado y su variación en el trimestre.',{italic:true,size:18,color:'3B5753'}));
+  ch.push(P('Para cada apartado se resume la comparación de los meses del trimestre (qué se repite, qué aparece y cómo evolucionan los indicadores) y, cuando corresponde, se muestran los indicadores del apartado y su variación.',{italic:true,size:18,color:'3B5753'}));
   apartadosLista().forEach(it=>{ if(!apInc(it.key)) return;
-    const inds=indsDe(it), tx=ms.map(k=>txtMes(it,k)), com=(APART[it.key]||{}).com||'';
+    const inds=indsDe(it).filter(conDato), tx=ms.map(k=>txtMes(it,k)), com=(APART[it.key]||{}).com||'';
     if(!inds.length&&!tx.some(x=>x&&x.trim())&&!com.trim()) return;
     ch.push(HSEC(it.code+' '+it.title));
     if(inds.length){ ch.push(tablaInd(inds)); ch.push(P('',{after:40})); }
     if(BARRIO==='herradura'&&it.code==='4.3'){ const zb=ms.map(k=>{ const v=zoneVec([k],'alarmas'); if(!v) return null; const t=sum(v), mx=v.indexOf(Math.max(...v)); return [mLabel(k),fmt(t,'int'),fmt(zoneStat(v,'mean'),'dec'),fmt(zoneStat(v,'cv'),'pct'),`Z${mx+1} (${t?fmt(v[mx]/t,'pct'):'-'})`]; }).filter(Boolean);
       if(zb.length){ ch.push(tabla(['Mes','Alarmas por zona (total)','Media por zona','CV entre zonas','Zona con más'],zb)); ch.push(P('',{after:40})); } }
-    ms.forEach((k,j)=>{ const t=(tx[j]||'').trim();
-      ch.push(new D.Paragraph({children:[run(mesLargo(k),{bold:true,size:19,color:PET})],spacing:{before:80,after:30},keepNext:true}));
-      ch.push(P(t?recortar(t,lim):'Sin mención en el informe de este mes.',{size:19,italic:!t,color:t?undefined:'6A837F',align:D.AlignmentType.JUSTIFIED})); });
+    const rs=resumenFinal(it,ms); if(rs.trim()){
+      ch.push(new D.Paragraph({children:[run('Resumen del trimestre',{bold:true,size:19,color:PET})],spacing:{before:80,after:30},keepNext:true}));
+      rs.split('\n').filter(x=>x.trim()).forEach(x=>ch.push(P(x,{size:19,align:D.AlignmentType.JUSTIFIED}))); }
     if(com.trim()) ch.push(P('Comentario del trimestre: '+com.trim(),{size:19,italic:true,color:PET})); });
   // Pendientes
   if(pend.length){ ch.push(H1(num1('Seguimiento de pendientes'),true)); const last=ms[ms.length-1];
@@ -1260,9 +1419,9 @@ async function informeTrimestral(formato){
   descStatus('Armando el informe trimestral…');
   // El largo de los párrafos se ajusta con el PDF para no pasar de 30 páginas; el Word usa el mismo recorte
   let doc, lim;
-  for(lim of [1300,900,650,450,300]){ doc=armarInforme(ms,lim); if(doc.getNumberOfPages()<=30) break; }
+  lim=0; doc=armarInforme(ms,lim);
   const n=doc.getNumberOfPages(), base=`informe_trimestral_${BARRIO||'barrio'}_${ms[0]}_a_${ms[ms.length-1]}`;
-  const recorte=lim<1300?` Para no pasar de 30 páginas, los párrafos se recortaron a unos ${lim} caracteres; si querés más detalle, sacá apartados en la solapa Apartados.`:'';
+  const recorte=n>30?' Pasa de 30 páginas: sacá apartados en la solapa Apartados para acortarlo.':'';
   if(formato==='docx'){
     const blob=await armarWord(ms,lim); descargar(blob,base+'.docx');
     descStatus(`Informe trimestral en Word descargado (unas ${n} páginas).`+recorte);
@@ -1393,10 +1552,10 @@ async function bajarExcel(S){
   // 7 Apartados
   if(S.has('apartados')){
     ws=wb.addWorksheet('Apartados',{views:[{state:'frozen',xSplit:1,ySplit:4}]});
-    titulo(ws,'Apartados: párrafo destacado de cada mes',sub);
-    head(ws.addRow(['Apartado','¿Va en el informe trimestral?',...ks.map(mLabel),'Comentario del trimestre']));
-    apartadosLista().forEach(it=>{ const r=ws.addRow([it.code+' '+it.title,apInc(it.key)?'Sí':'No',...ks.map(k=>txtMes(it,k)||''),(APART[it.key]||{}).com||'']); r.alignment={vertical:'top',wrapText:true}; });
-    ws.getColumn(1).width=38; ws.getColumn(2).width=14; ks.forEach((_,i)=>ws.getColumn(i+3).width=70); ws.getColumn(ks.length+3).width=40;
+    titulo(ws,'Apartados: resumen del trimestre y párrafo destacado de cada mes',sub);
+    head(ws.addRow(['Apartado','¿Va en el informe trimestral?','Resumen del trimestre',...ks.map(mLabel),'Comentario del trimestre']));
+    apartadosLista().forEach(it=>{ const r=ws.addRow([it.code+' '+it.title,apInc(it.key)?'Sí':'No',resumenFinal(it,ks.slice(-3)),...ks.map(k=>txtMes(it,k)||''),(APART[it.key]||{}).com||'']); r.alignment={vertical:'top',wrapText:true}; });
+    ws.getColumn(1).width=38; ws.getColumn(2).width=14; ws.getColumn(3).width=80; ks.forEach((_,i)=>ws.getColumn(i+4).width=70); ws.getColumn(ks.length+4).width=40;
   }
 
   const buf=await wb.xlsx.writeBuffer();
@@ -1488,7 +1647,7 @@ function bajarPdf(S){
 
   // Tablero
   const areas=areasCargadas();
-  if(S.has('tablero')&&!areas.length&&tableroItems().length){ tit('Estado del tablero'); y+=3; parr('Sin puntajes definidos para los estados: el índice no se calcula.'); y+=4; }
+  if(S.has('tablero')&&!areas.length&&tableroItems().length){ tit('Estado del tablero'); y+=3; parr(ks.some(k=>DATA[k]._resumenNuevo)?'Los informes cargados traen sólo el resumen de ítems observados (sin estado por ítem): el índice no se calcula.':'Sin puntajes definidos para los estados: el índice no se calcula.'); y+=4; }
   if(S.has('tablero')&&areas.length){ tit('Índice de estado del tablero por área (0 a 100)'+(ks.length>10?' · últimos 10 meses':''));
     const ib=areas.map(a=>[T(areaNom(a)),...kv.map(k=>T(fmt(DATA[k]._idx_areas?.[a],'idx')))]);
     ib.push([{content:'Índice general',styles:{fontStyle:'bold'}},...kv.map(k=>({content:T(fmt(DATA[k].idx_tablero,'idx')),styles:{fontStyle:'bold'}}))]);
@@ -1596,6 +1755,55 @@ function zLeerTabla(img){
   });
   return valores;
 }
+
+// Formato nuevo de las tablas por zona (desde oct-2026): líneas grises finas, celdas coloreadas y otra tipografía.
+// Cada celda se separa de su fondo por contraste y los dígitos se comparan con plantillas de forma (sólo dígitos).
+const ZTPL2=([["0","0030003230420528216582455720643304103420000330000332333003323330422005528221066582210665822525557220066472200664333004410334422003344220"],["0","0132013222400057030770417700063100304650001332000044442005100052270000555900005959047159590471595902515949000058170000530330014100466510"],["0","0132013222500057030770417700073100304650001332000054442005100051280000545900005959047159590471595903515959000058170000530430015100466510"],["0","0153005033470286642967229360360424100510011553300550033305500333477002286662622966626229677132293660033636600336044214410004511000045110"],["0","0153005033470286742967229360360424100510011553300550033305500333477002286772622967726229677132293660033636600336044214410004511000045110"],["0","0153005043570386642967239360360424100510011553300550044305500443577003386663622966636229677133393660033636600336044214410004511000045110"],["0","0154005023370184841948219160160324200420011554400550022305500223377001184881611948816119488031191660011616600116033214420004522000045220"],["0","0154023013510066141761107510051311301540001554100141134005100043281000474911304949148149491481494911204928100047051000430142234000155400"],["0","0230022231500147031770417700174003315630002330000354441025000250550001719500019595074194950741949505319495000194450002701410034002566300"],["0","0241023232500158041880518800184102305750002441000254551016100260470001829700019797086197970861979706419787000196370001810620035001577500"],["0","0263015042660488643986249460460525100510022663301550044215500442666004488664533986645339866234494660044646600446055215510005511000055110"],["0","0330022231400146021661316600163002215530003330000344440024000240540001719400019394173193941731939415219384000193440001602410033002555300"],["0","0330022231500247032671426600264003215630003330000344440034000340640002719400029494183293941832939416229394000293440002602410043002566300"],["0","0330032231500246032661426600264003215630003330000344440034000340640002719300029393182293931822939316229393000293540002602410043002566300"],["0","0330032231500336133661336600364003215630003330000344440034000340630003619300039393282393932823939316139393000392530003602410143002565300"],["0","0351033050810739147491285620622424002500033551103330055033300550811007739116277491162774911318856220066262200662244124400225400002254000"],["0","0351033050820749247592275620621424002500033551103330055033300550822007749226277592262775922317756220066262200662144124400225400002254000"],["0","0351034050830659246693276630631424001500033551103440055034400550833006659226366692263666933317766330066363300663144124400115400001154000"],["0","0362024051840669346794268640641524001500033662202440055124400551844006669335466793354667944326686440066464400664155124400115500001155000"],["0","0362025051850679455894268640551525001500033662202550055125500551855006679445455894454558944226686440055564400555155225500115500001155000"],["0","0451042050800829149390293700712323003400044651104220155042201550800008829117199391171993900309937000077170000771233133300335300003353000"],["0","0451042050810829148391283710712323002400044551104220055042200550811008829117188391171883911308837110077171100771233123300225300002253000"],["0","0463032022700068050880208600062212203630004663000341143016000070670000858802208788087087880870878802108757000084160000700342243000366300"],["0","0463032123700078050880208700073212203630004663000342243026000071770000969802209798186097981860979802109867000095160000710342252000366300"],["0","0464041014800089171990309700073313303530004664004410014444100144880000889917719999177199990330997700007777000077333113330035530000355300"],["0","0474032133800089060990209700073313304730004774000452254018000080690000969903309999099098990990989902209969000096080000800352253000477300"],["1","0030006900698002270001800008106899411110000330000669900006699000699790003335900001169000011690000116900000069110688999946889999411111110"],["1","0040007700373000030000300003000030005754000530000778600007786000377060000000600000006000000060000000600000006000000060000556855405568554"],["1","0040007700463000030000300003000030005753000530000778600007786000466050000000600000006000000160000001600000016000000050000556855305568553"],["1","0040008700463000030000300003000030005753000520000888600008886000466060000001600000016000000160000001600000016000000050000556855305568553"],["1","0140027610514100041000410004100041027876001430000178810018717100361071000000710000007100000071000000710000007100000071000000710005779776"],["1","0140027610514100041000410004100041027876001430000188810018727100361171000000710000007100000071000000710000007100000071000001710005779776"],["1","0140027610524100041000410004100041027876001440000078810018827100362071000000710000007100000071000000710000007100000071000001710005779776"],["1","0140028620513200032000320003200032027887001430000078820017817200371072000000720000007200000072000000720000007200000072000000720004779876"],["1","0231039930969313293002931039408999711111002331003399930033999300996993115529930000299300002993000029931100399400889999778899997711111111"],["1","0250039830823300043000430004302687612222002550003398830033988300882333000004430000044300000443000004430000044300226887662268876611222222"],["1","0320057500604000050000500005000040034743003220005575500055755000660440000005500000055000000550000005500000055000000440003347743333477433"],["1","0361035410203100031000310003100142115555015662000674430056133300210333000003330000033300000333000003330000033300000333000225552215555555"],["1","0361035420203200032000320003200142115555015662000564440066133400210334000003340000033400000334000003340000033400000334000224452215555555"],["1","0361035420203200032000320003200143115555015663000574440057133400210334000003340000033400000334000003340000033400000334000224452215555555"],["1","0460045500204000040000400004000141126665004750000484700048316000220160000001600000016000000160000001600000016000000160000223722105666664"],["1","0460046500204000040000400004000141136665004750000495700049316000220160000001600000016000000160000001600000016000000160000223732105666664"],["1","0462048930849301093000930009303496355554004662000499930049799300794893001408930000089300000893000008930000089300000893006889988445555553"],["1","0462048940748401084000840008403496355554004662000489940039789400694794001407940000079400000794000007940000079400000794005889988545555553"],["1","0470049400203000030000300003000151115663044940004993500049935000200150000002500000025000000250000001500000015000011371111556666315566663"],["1","0562058930838301183001830018304496355554005662000499930059789300793893002318930000189300001893000018930000189300001893007889988455555553"],["1","0571056610306100061000610006100163136766027772001877730097066300300663000006630000066300000663000006630000066300000663001227752236677766"],["1","0693067440303400044000440003300155126666006993006674440066744400330334000004440000044400000444000003330000033300001555112266666622666666"],["1","0891095510306100061000610006101273146666008991009955510099555100330661000006610000066100000661000006610000066100112773114466666644666666"],["2","0233037245100080000700044004601550059434002333003372245533722455110000880000007700000077000004440004460000044600115550005594434455944344"],["2","0331043272000540006300370006104630087665013331001664671056000671000005810000058100000630000006300000671000057100026710004972000079766664"],["2","0331053272000640006200370016104620087665013331001764670056000670100006810000067000000620000006200000670000157100026710004972000079766663"],["2","0331053272000640006200370016104620097664013331001764670055000760100006800000067000001720000017200000670000166100026710005972000089766663"],["2","0331064272200560004500160017303620096343003331006642272266422722220005660000045500000455000116000017730000177300336220009963343399633433"],["2","0332044263000360004400281006203630078665003332000574582037100481010003920000039200000450000004500000482000047200014820003883000059866665"],["2","0342064272200470004500061007303720097344003442006642272266422722220004770000045500000455000006110007730000077300337220009973344499733444"],["2","0342065273200480003600071007403730098344003442006652273366522733220004880000036600000366000007110007740000077400337330009983344499833444"],["2","0343047265200190001800053005601650079444003443004472265544722655220001990000018800000188000005330005560000055600116550007794444477944444"],["2","0454043044000370004300250017104731155555036556203731147242000067000000670000006500000371000003710002274000377300157440007952222255555555"],["2","0554043053000450005100450027105721155555046556204721167141000185000001850000017300000470000004700004473000477200258220008942222256555555"],["2","0554043053000460004200350027105721155555046556204721157142000086000000860000007400000470000004700003373000377200258330008942222256555555"],["2","0663052162000540005100540037106611165555056666005622266150000194000001940000018200000550000005500005571000577200367110009932222266555555"],["2","1654042163000450005200450016005721045554026564001751274033000481000004810000047100001730000017300001650000165000047500005972222136555554"],["2","2656152038000180003500271037107921155444226556115520038855200388000001880000035500000355000227110037710000377100779221115554444455544444"],["3","0233004245000190034300036000073202616661003333200574457205100048000000390000016600266531002665310000016600000017100000165530015714866671"],["3","0244017256000090024500354000063100637464002444001172256611722566000000990002245500022455000335440000006600000066331000663374464433744644"],["3","0342034262000560145100072000254104447660024443003954486034000294000001960000058200677530006775300000059200000055100000467400048348766840"],["3","1552086492100880247203571000463005687691115552008864492288644922110008880024472200244722003557110000046600000466330005668876691188766911"],["4","0013000360004310134106140361521346400030000023300000666000006660000343310116044101160441066204403661155236611552133346640000033000000330"],["4","0015000392005420154207252392641558700041000025500000799200007992000374420119144201191442077405523992266439922664155558870000044100000441"],["4","0016100562028320513264022743551224400011000116710003376200077462005881520382205217500052175000526710005275333375344444850000006200000031"],["4","0023000660034602616062060511613337300050000133000003771000085610003716100384061005500610055006104820061073111620666669730000162000000510"],["4","0026100442034321713251032533541224300021000056200001754000055340003813400073034004600340046003404710034045333562244446630000034000000220"],["4","0028200553017331913364033644661225500012000058500001867000058360001943600185036005900360059003603940036048444683155556940000036000000140"],["4","0028300553017231822364023644561224500012000048500000767000048370001952700076027004910270049102702940027038444594155556940000027000000140"],["4","0057001651073414604180041745750116200020000557000016651100166511007334114460041144600411880004117745575577455755001116220000020000000200"],["5","0343029220290002720026470000552216437440033343302992222029922220299010002771300027713000266347700000155500001555222016643774444037744440"],["5","1333156221550004334035134000063101547641033333300974443009400000095000000940000007356730073567300551037000000074010000753720027125766430"],["5","1443049220380004720026460000642107357440144443304992222049922220388000004771300047713000266356600000066400000664211007735775444057754440"],["5","1855019000190002755003163000474716204510188555501990000019900000199000002773655027736550033206630000044700000447477116620445411004454110"],["5","3444195221920008231065472000283003786452334444119952221199522211992000008823310088233100665447220000028800000288330003778864452288644522"],["5","3545298331950008432066484000094001987563335445229983331199833311995000008843320088433200666448440000009900000099440001998875563388755633"],["5","7756294000940007567123047000098315626530777556229940000099400000994000007756671177566711223004770000009900000099883115662265530022655300"],["6","0013000710043000821038472580272703704451000033300007711000077110044700000882211008822110388437725880122758801227277013370444455104444551"],["6","0013000720033100722028472490171702703452000033300006822000068220033701100773222007732220288437724990111749901117177012270334455203344552"],["6","0014004930181105512085365910087110825453000114000049930000499300118111005551120055511200885336559910008899100088771110882254453322544533"],["6","0014103930182104612076355920077210725444000114110039930000399300118221004461120044611200776335559920007799200077772110772254444422544444"],["6","0022000810072001821058480960565606505450000042200009611000096110077500001881311018813110588448809660055696600556566006650554455005544550"],["6","0022000810073001921058481860575605605550000042200009611000096110077600001991311019913110588458818660055786600557566005560555555005555550"],["6","0022001710062002710057460840555405405440000042200118511001185110066400002770200027702000577346608440055584400555544005540554444005544440"],["6","0026103610281003634364005620063411501540000146300017721000472000048200000561331017644572176445723941005439200038162000460462226300145410"],["6","0036103610281004534263005610063311501540000056300018720000571000048200000651331028644571286445713931005439100049171000460452226200155400"],["6","0161006300470006553094170900735426002400011661100667000006670000477000006554633065546330944017709000077390000773544126600225400002254000"],["7","3333393239600550007100360007300170006300333333339932239999322399660005550000071100000711000336000007730000077300001770000063300000633000"],["7","6656692046200610015000640019100350004000665555669311115892000194200005710000074000033800000338000006680000299300002661000273300004400000"],["7","6666681046201920027000650008000250006100576666757921139678000591220029500000292000006600000066000002950000078000000740000058100001620000"],["7","6666681156201920037000630008000350016000576666748822239587000690220029400000381000017500000175000003930000087000000830000067100002610000"],["8","0333034234310032434354026710076201727673003333100674466007100061061000610740027103466530034665302840028468100067681000683830027504766750"],["8","0343059896961396958695159960397999701520003443005598896655988966996113998882267755988955559889559951159999600399779999777799997700155200"],["8","1333043253400133445262055700177003637681013333001764485036000260350001602721056014666420146664205820058296000195950001956710048316766830"],["8","1767243124410143545372018800086313706661027767300862259107000061071001710654457105555561055555615920018779000079790000781862259201666630"],["8","2655041052400324435160045600266115425540056555103721274043000240440003402533353025444530254445308400048293000293930002934732275004555400"],["8","2666041143400234445270036700176114515550046666102731265034000150350002602643354025444540254445408600039395000194950001943832276003555500"],["9","0031005253470174803904565000830036001610000341100553255305532553477101174880033948800339044646650000088300000883000066600116711001167110"],["9","0130025250720547407506472001800042002600011330002552255025522550722005547440077574400775066447720000288000002880000072200227400002274000"],["9","0241053253700088002936466000740057005710002441005532253355322533770000888800029988000299336446660000074400000744000557000057710000577100"],["9","0242044245800089100927557000560038104830002442004442245544422455880000889910009999100099227555770000056600000566000338110048830000488300"],["9","0353053025910195423802255000530155004300015555103621126463000027930000297500004927555467275554670122237500000283000228300137770003533000"],["9","0463052034700175424702264000830164015300014663101831157056000183870001966810039606755692067556920022268000001860000186000028930002551000"],["9","0464052125800085534803365000740166006400014674101742248048000074790000885920029805855694058556940033369100001780000078100027940001661000"],["9","1452051033600265325502273001820162015200014552003621154064000271940002937500049316655571166555710122275000002840000284000137710003540000"]]).map(([ch,s])=>{ const v=s.split('').map(Number); const a=zNorm(v.slice(0,40)), b=zNorm(v.slice(40)); return {ch,a,b}; });
+function zNorm(v){ const m=v.reduce((x,y)=>x+y,0)/v.length; const c=v.map(x=>x-m); const n=Math.sqrt(c.reduce((x,y)=>x+y*y,0))||1; return c.map(x=>x/n); }
+function zRes(I,w0,h0,W,H){ // promedio por área (como un redimensionado BOX)
+  const out=[]; const sx=w0/W, sy=h0/H;
+  for(let j=0;j<H;j++) for(let i=0;i<W;i++){ let s=0,a=0; const x0=i*sx,x1=(i+1)*sx,y0=j*sy,y1=(j+1)*sy;
+    for(let y=Math.floor(y0);y<Math.ceil(y1);y++){ const wy=Math.min(y+1,y1)-Math.max(y,y0); if(wy<=0) continue;
+      for(let x=Math.floor(x0);x<Math.ceil(x1);x++){ const wx=Math.min(x+1,x1)-Math.max(x,x0); if(wx<=0) continue; s+=I[y*w0+x]*wx*wy; a+=wx*wy; } }
+    out.push(a?Math.min(9,Math.floor(s/a*255/25.6)):0); }
+  return out;
+}
+function zLeerTabla2(img){
+  const w=img.width,h=img.height,d=img.data; if(img.kind===1) return null; const st=img.kind===3?4:3;
+  const L=new Float32Array(w*h); for(let i=0;i<w*h;i++){ const al=st===4?d[i*4+3]/255:1; L[i]=(0.299*d[i*st]+0.587*d[i*st+1]+0.114*d[i*st+2])*al+255*(1-al); }
+  const dark=(x,y)=>L[y*w+x]<235;
+  const H=zGrp([...Array(h).keys()].filter(y=>{ let s=0; for(let x=0;x<w;x++) s+=dark(x,y); return s>0.9*w; }));
+  if(H.length<4) return null;
+  const hb=[H[H.length-3][1]+1,H[H.length-2][0]-1], vb=[H[H.length-2][1]+1,H[H.length-1][0]-1];
+  if(hb[1]-hb[0]<5||vb[1]-vb[0]<5) return null;
+  const V=zGrp([...Array(w).keys()].filter(x=>{ let s=0; for(let y=hb[0];y<=hb[1];y++) s+=dark(x,y); return s>0.9*(hb[1]-hb[0]+1); }));
+  const cells=[]; for(let i=0;i<V.length-1;i++) if(V[i+1][0]-V[i][1]>3) cells.push([V[i][1]+1,V[i+1][0]-1]);
+  if(cells.length!==20) return null;
+  return cells.map(([xa,xb])=>{
+    const X0=xa+1,X1=xb-1,Y0=vb[0]+1,Y1=vb[1]-1, cw=X1-X0, ch=Y1-Y0; if(cw<3||ch<3) return '';
+    const borde=[]; for(let x=X0;x<X1;x++){ borde.push(L[Y0*w+x],L[(Y1-1)*w+x]); } for(let y=Y0;y<Y1;y++){ borde.push(L[y*w+X0],L[y*w+X1-1]); }
+    borde.sort((a,b)=>a-b); const bg=borde[borde.length>>1];
+    const I=new Float32Array(cw*ch); let mx=1; for(let y=0;y<ch;y++) for(let x=0;x<cw;x++){ const v=Math.abs(L[(Y0+y)*w+X0+x]-bg); I[y*cw+x]=v; if(v>mx) mx=v; }
+    for(let i=0;i<I.length;i++) I[i]/=mx;
+    const th=0.3, rowOn=y=>{ for(let x=0;x<cw;x++) if(I[y*cw+x]>th) return true; return false; };
+    const ys=[...Array(ch).keys()].filter(rowOn); if(!ys.length) return '';
+    const y0=ys[0], y1=ys[ys.length-1], HH=y1-y0+1;
+    const colOn=x=>{ for(let y=y0;y<=y1;y++) if(I[y*cw+x]>th) return true; return false; };
+    const G=zGrp([...Array(cw).keys()].filter(colOn)); const M=[];
+    for(const g of G){ if(M.length&&(g[1]-M[M.length-1][0]+1)<=0.72*HH) M[M.length-1][1]=g[1]; else M.push([g[0],g[1]]); }
+    const ws=M.map(g=>g[1]-g[0]+1).filter(x=>x>=.4*HH&&x<=.85*HH).sort((a,b)=>a-b); const dw=ws.length?ws[ws.length>>1]:.65*HH;
+    let txt='';
+    for(const [a,b] of M){ const W0=b-a+1;
+      if(W0<=0.4*HH){ txt+=','; continue; }
+      const n=W0>1.4*dw?Math.max(1,Math.round(W0/dw)):1;
+      for(let k=0;k<n;k++){ const xa2=a+Math.round(k*W0/n), xb2=a+Math.round((k+1)*W0/n); const ww=xb2-xa2;
+        const D=new Float32Array(ww*HH); for(let y=0;y<HH;y++) for(let x=0;x<ww;x++) D[y*ww+x]=I[(y0+y)*cw+xa2+x];
+        const va=zNorm(zRes(D,ww,HH,5,8)), vbb=zNorm(zRes(D,ww,HH,8,12));
+        let best='?',bs=-9; for(const t of ZTPL2){ let s1=0; for(let q=0;q<40;q++) s1+=t.a[q]*va[q]; for(let q=0;q<96;q++) s1+=t.b[q]*vbb[q]; if(s1>bs){bs=s1;best=t.ch;} }
+        txt+=best; } }
+    return txt;
+  });
+}
 function zImagen(page,name){
   return new Promise(res=>{ const ok=o=>res(o||null);
     try{ if(page.objs.has(name)) return ok(page.objs.get(name)); page.objs.get(name,ok); }catch(e){
@@ -1604,7 +1812,7 @@ function zImagen(page,name){
 }
 async function leerZonas(doc,textos,alarmasTexto){
   // Páginas a revisar: desde la que menciona el total de eventos de la plataforma, más las siguientes
-  let ini=textos.findIndex(t=>/total aproximado de [\d.]+ eventos/.test(t.replace(/\s+/g,' ')));
+  let ini=textos.findIndex(t=>/total aproximado de [\d.]+ eventos|[\d.]+ eventos (?:reportados a través de|en) la plataforma Aliara/i.test(t.replace(/\s+/g,' ')));
     // Si el informe no trae la sección de ALIARA (otro barrio), no se buscan imágenes: evita que la carga quede trabada
   if(ini<0) return null;
   const paginas=[...Array(Math.min(4,doc.numPages-ini)).keys()].map(i=>ini+1+i);
@@ -1615,10 +1823,11 @@ async function leerZonas(doc,textos,alarmasTexto){
       if(ops.fnArray[i]!==pdfjsLib.OPS.paintImageXObject) continue;
       const img=await zImagen(page,ops.argsArray[i][0]);
       if(!img||!img.data||img.width<400||img.width/img.height<6) continue;
-      const vals=zLeerTabla(img); if(vals) tablas.push(vals);
+      const vals=zLeerTabla(img)||zLeerTabla2(img); if(vals) tablas.push(vals);
     }
   }
-  const enteras=tablas.filter(t=>t.every(x=>/^\d+$/.test(x))).map(t=>t.map(Number));
+  // Se descartan las tablas de proporción (decimales): si la coma no se detectó quedan valores como "07" o todos de 2+ cifras
+  const enteras=tablas.filter(t=>t.every(x=>/^\d+$/.test(x))&&!t.some(x=>/^0\d/.test(x))&&!t.every(x=>x.length>=2)).map(t=>t.map(Number));
   if(!enteras.length) return null;
   let alarmas=enteras[0], cable=enteras[1]||null;
   // si la suma del texto coincide con la segunda tabla y no con la primera, están en otro orden
@@ -1648,6 +1857,7 @@ async function procesarPDF(file){
   if(!r.mes||!r.anio){ const m=prompt(`No pude detectar el mes de "${file.name}". Ingresalo como AAAA-MM:`); if(!m||!/^\d{4}-\d{2}$/.test(m)) throw new Error('mes no indicado'); [r.anio,r.mes]=m.split('-').map(Number); }
   const k=r.anio+'-'+String(r.mes).padStart(2,'0');
   if(DATA[k]&&DATA[k].dotacion!=null) r.dotacion=DATA[k].dotacion;   // conserva la carga manual
+  if(DATA[k]&&DATA[k]._man){ r._man={}; Object.keys(DATA[k]._man).forEach(f=>{ if(r[f]==null){ r[f]=DATA[k][f]; r._man[f]=true; } }); }
   DATA[k]=r; if(!ZONES[k]) ZONES[k]={alarmas:Array(20).fill(''),cable:Array(20).fill('')};
   r._zonas='no encontradas';
   if(barrio==='costa'){ r._zonas=null; return k; }

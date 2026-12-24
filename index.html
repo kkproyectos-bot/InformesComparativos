@@ -560,7 +560,7 @@ const CATS={abierto:['Abierto','d-neu'],mejora:['Mejora','d-good'],empeora:['Emp
 
 /* ===================== Estado ===================== */
 // Todo vive sólo en memoria mientras la página está abierta: no se guarda nada en el navegador.
-const VERSION='versión 8', VERSION_FECHA='23/12/2026';   // actualizar en cada cambio de la página
+const VERSION='versión 9', VERSION_FECHA='23/12/2026';   // actualizar en cada cambio de la página
 let DATA={}, ZONES={}, PEND=[], NOTAS={}, CFG=cfgDefault(), OBJ='', BARRIO=null, APART={};
 const BARRIOS={herradura:'Barrio Privado La Herradura', costa:'Costa Esmeralda'};
 function detectarBarrio(txt){
@@ -1196,7 +1196,6 @@ function rsClave(txt,n,otros){
 function rsCompacta(o){
   let x=o.replace(RS_APERT,'').trim();
   x=x.replace(/^[a-záéíóúñ]/,c=>c.toUpperCase());
-  if(x.length>300){ const c=x.slice(0,280); const k=Math.max(c.lastIndexOf('; '),c.lastIndexOf(', ')); x=(k>150?c.slice(0,k):c.replace(/\s+\S*$/,''))+'…'; }
   if(!/[.…!?]$/.test(x)) x+='.';
   return x;
 }
